@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0A0D14">
     <title>mifeKSgame — игры и приложения для Android и браузера</title>
-    <meta name="description" content="Хребет 3D, Турбо Дрифт, Мифа, Мифеграм и Pulse Catch. Скачивай готовые APK напрямую с сайта или играй в браузере — без регистрации и магазинов.">
+    <meta name="description" content="Хребет 3D, Турбо Дрифт, Мифа (лёгкая и с моделью 1,2 ГБ), Мифеграм и Pulse Catch. Скачивай готовые APK напрямую с сайта или играй в браузере — без регистрации и магазинов.">
     <meta property="og:title" content="mifeKSgame — игры и приложения">
     <meta property="og:description" content="Гонки по бездорожью, ночная аркада, офлайн-помощник Мифа и Мифеграм. Готовые APK скачиваются сразу.">
     <meta property="og:type" content="website">
@@ -2693,6 +2693,75 @@ a.log-action:hover {
     right: -2px;
   }
 }
+
+/* Mifa full build with embedded model */
+.app-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+.app-actions .btn {
+  flex: 1 1 200px;
+  min-height: 48px;
+  padding: 11px 14px;
+  font-size: 13.5px;
+}
+.btn-model {
+  background: var(--coral);
+  color: var(--ink);
+  box-shadow: 4px 4px 0 var(--blue);
+}
+.btn-model:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0 var(--blue);
+}
+.btn-model:active {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 var(--blue);
+}
+.model-size {
+  display: inline-block;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: rgba(10, 13, 20, 0.16);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.model-note {
+  margin-top: 12px !important;
+  color: var(--muted);
+  font-size: 11.5px !important;
+  line-height: 1.5 !important;
+}
+.model-note b {
+  color: var(--text);
+  font-weight: 600;
+}
+@media (max-width: 680px) {
+  .app-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .app-actions .btn {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+}
+
+.app-actions .btn {
+  gap: 6px;
+  padding: 10px 10px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+@media (max-width: 680px) {
+  .app-actions .btn {
+    padding: 11px 14px;
+    font-size: 14px;
+  }
+}
 </style>
   </head>
   <body>
@@ -2953,10 +3022,19 @@ a.log-action:hover {
                 <li>Напоминания</li>
                 <li>Без интернета</li>
               </ul>
-              <div class="app-bottom">
-                <span class="file-meta"><span>Android 6.0+</span><i></i><span>106 КБ</span><i></i><span>v1.2</span></span>
-                <a class="btn btn-primary" href="MifaChat.apk" download="MifaChat.apk">Скачать APK <span aria-hidden="true">↓</span></a>
+              <p class="file-meta"><span>Android 6.0+</span><i></i><span>Лёгкая: 106 КБ · v1.2</span></p>
+              <div class="app-actions">
+                <a class="btn btn-primary" href="MifaChat.apk" download="MifaChat.apk">
+                  Скачать APK <span aria-hidden="true">↓</span>
+                </a>
+                <a class="btn btn-model" href="https://github.com/mifeKSgame/mifeKSgame.github.io/releases/download/v1.0/MifaChatModel.apk" target="_blank" rel="noopener noreferrer">
+                  Скачать с моделью <span class="model-size">1,2 ГБ</span> <span aria-hidden="true">↓</span>
+                </a>
               </div>
+              <p class="model-note">
+                Полная сборка <b>v1.3</b> со встроенной моделью MifeksAI-1.5 — в GitHub Releases.
+                Большой файл качается напрямую с релиза.
+              </p>
             </div>
           </article>
 
