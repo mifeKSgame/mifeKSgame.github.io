@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#11191c">
-    <meta name="description" content="ХРЕБЕТ — 3D-игра о бездорожье: 100 уровней на 15 картах, 15 внедорожников, магазин скинов, открытый мир 2,4 × 2,4 км и шейдерный режим Ультра.">
+    <meta name="description" content="ХРЕБЕТ — 3D-игра о бездорожье: 1000 уровней на 100 трассах, 21 машина (внедорожники и легковые), магазин скинов, открытый мир 100 × 100 км с высокими горами и вид от первого лица.">
     <title>ХРЕБЕТ — 3D бездорожье</title>
     <style>:root {
   --ink: #0b1114;
@@ -4685,6 +4685,134 @@ kbd {
   .worldmap-view { width: min(100%, 57vh); }
   .worldmap-legend { margin: 3px 0 5px; }
 }
+
+/* v1.9: screen resolution, camera views, control modes and button customization */
+.seg.seg-4, .seg.seg-5, .seg.seg-3 { display: grid; gap: 6px; }
+.seg.seg-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.seg.seg-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.seg.seg-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.seg.seg-5 button { padding: 8px 4px; }
+.seg.seg-5 button b { font-size: 10px; }
+.seg.seg-5 button small { font-size: 7.5px; }
+.ctrl-size-seg { margin-top: 6px; }
+.ctrl-actions { display: flex; gap: 8px; margin-top: 8px; }
+.ctrl-actions .btn-ghost { flex: 1 1 0; min-height: 40px; font-size: 11px; padding: 8px 6px; }
+html[data-ctrl-mode="keys"] .tbtn { display: none !important; }
+html.ctrl-editing .tbtn {
+  display: flex !important;
+  border: 2px dashed #ffd166 !important;
+  box-shadow: 0 0 0 3px rgba(255, 209, 102, 0.25), 0 10px 24px rgba(0,0,0,0.4) !important;
+  cursor: grab;
+  touch-action: none;
+  z-index: 60;
+}
+html.ctrl-editing .tbtn::after {
+  content: attr(data-act-label);
+  position: absolute;
+  top: -22px; left: 50%; transform: translateX(-50%);
+  font-size: 9px; font-weight: 800; letter-spacing: 0.5px;
+  color: #ffe6bf; background: rgba(12,18,20,0.88);
+  padding: 2px 6px; border-radius: 5px; white-space: nowrap;
+  pointer-events: none;
+}
+.tbtn.is-custom {
+  position: fixed !important;
+  right: auto !important;
+  bottom: auto !important;
+  translate: -50% -50%;
+  transform: none !important;
+  margin: 0 !important;
+}
+.level-card { content-visibility: auto; contain-intrinsic-size: auto 96px; }
+html[data-ctrl-style="square"] .tbtn { border-radius: 14px !important; }
+html[data-ctrl-style="round"] .tbtn { border-radius: 999px !important; }
+html[data-ctrl-style="neon"] .tbtn {
+  border-radius: 999px !important;
+  background: rgba(9, 18, 20, 0.68) !important;
+  border: 2px solid #c7e86b !important;
+  color: #e9ffb0 !important;
+  box-shadow: 0 0 22px rgba(199, 232, 107, 0.5), inset 0 0 14px rgba(199, 232, 107, 0.2) !important;
+}
+html[data-ctrl-style="classic"] .tbtn {
+  border-radius: 12px !important;
+  background: linear-gradient(180deg, #3b342b 0%, #1d1813 100%) !important;
+  border: 2px solid #b98a4e !important;
+  color: #ffe6bf !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 224, 170, 0.25) !important;
+}
+html[data-ctrl-style] .tbtn.is-down { filter: brightness(1.18); }
+html[data-ctrl-size="s"] .tbtn { width: 52px !important; height: 52px !important; }
+html[data-ctrl-size="s"] .tbtn svg { width: 22px !important; height: 22px !important; }
+html[data-ctrl-size="l"] .tbtn { width: min(88px, 24vh) !important; height: min(88px, 24vh) !important; }
+html[data-ctrl-size="l"] .tbtn svg { width: 36px !important; height: 36px !important; }
+html[data-ctrl-size="xl"] .tbtn { width: min(106px, 26vh) !important; height: min(106px, 26vh) !important; }
+html[data-ctrl-size="xl"] .tbtn svg { width: 42px !important; height: 42px !important; }
+/* On narrow portrait phones keep the four XL buttons inside the screen */
+@media (max-width: 420px) and (orientation: portrait) {
+  .touch-controls { left: 6px; right: 6px; }
+  .touch-left, .touch-right { gap: 4px; }
+  html[data-ctrl-size="l"] .tbtn { width: min(84px, calc((100vw - 24px) / 4)) !important; height: min(84px, calc((100vw - 24px) / 4)) !important; }
+  html[data-ctrl-size="xl"] .tbtn { width: min(96px, calc((100vw - 24px) / 4)) !important; height: min(96px, calc((100vw - 24px) / 4)) !important; }
+}
+.ctrl-edit-done {
+  position: fixed;
+  top: 14px; left: 50%; transform: translateX(-50%);
+  z-index: 80;
+  pointer-events: auto;
+  width: auto;
+  min-height: 42px;
+  padding: 10px 18px;
+  font-size: 12px;
+  border-radius: 999px;
+}
+.wheel-hud {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  width: 116px;
+  margin-left: -58px;
+  z-index: 6;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  opacity: 0.94;
+}
+.wheel-hud-note {
+  font-size: 8px;
+  letter-spacing: 1.2px;
+  font-weight: 800;
+  color: rgba(255, 233, 205, 0.78);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+}
+.wheel-svg { width: 108px; height: 108px; filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.5)); transition: transform 0.08s linear; }
+@media (orientation: landscape) and (max-height: 480px) {
+  .wheel-hud { bottom: 6px; width: 86px; margin-left: -43px; }
+  .wheel-svg { width: 78px; height: 78px; }
+  .seg.seg-5 button { padding: 6px 2px; }
+  .seg.seg-5 button b { font-size: 9px; }
+  .seg.seg-5 button small { font-size: 7px; }
+}
+
+/* v1.9: compact menu header for very short landscape phones (e.g. 568x320) */
+@media (orientation: landscape) and (max-height: 350px) {
+  .intro { align-items: center; padding: 6px 14px; }
+  .intro-panel {
+    width: min(720px, 94%);
+    grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
+    column-gap: 12px;
+  }
+  .intro h1 {
+    font-size: clamp(1.6rem, 11vh, 2.05rem);
+    line-height: 0.86;
+    margin: 1px 0 2px;
+  }
+  .eyebrow { font-size: 7px; letter-spacing: 0.12em; gap: 5px; }
+  .eyebrow > span { width: 14px; }
+  .intro-corner, .intro-note { display: none !important; }
+}
 </style>
   </head>
   <body>
@@ -4773,7 +4901,12 @@ kbd {
         </div>
 
         <div id="fps" class="fps is-hidden" aria-hidden="true">60 FPS</div>
-        <div id="toast" class="toast" role="status" aria-live="polite"></div>
+        <div id="wheelHud" class="wheel-hud is-hidden" aria-hidden="true">
+    <div class="wheel-hud-note">ВИД ИЗ САЛОНА · C — СМЕНИТЬ ВИД</div>
+    <svg viewBox="0 0 120 120" class="wheel-svg"><circle cx="60" cy="60" r="50" fill="none" stroke="rgba(20,16,12,0.9)" stroke-width="16" /><circle cx="60" cy="60" r="50" fill="none" stroke="rgba(190,160,120,0.55)" stroke-width="4" /><circle cx="60" cy="60" r="14" fill="rgba(20,16,12,0.92)" stroke="rgba(210,180,140,0.55)" stroke-width="3" /><path d="M60 74 L60 106 M46 68 L18 88 M74 68 L102 88" stroke="rgba(20,16,12,0.92)" stroke-width="12" stroke-linecap="round" /></svg>
+  </div>
+  <button id="ctrlEditDone" class="btn-primary ctrl-edit-done is-hidden" type="button">Сохранить раскладку кнопок</button>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
         <div id="countdown" class="countdown" aria-live="assertive"></div>
       </section>
 
@@ -4787,9 +4920,9 @@ kbd {
           </button>
         </div>
         <div class="intro-panel">
-          <div class="eyebrow"><span></span> 15 КАРТ · 100 УРОВНЕЙ · 3D</div>
+          <div class="eyebrow"><span></span> 100 ТРАСС · 1000 УРОВНЕЙ · 100 × 100 КМ</div>
           <h1 id="title">ХРЕБЕТ</h1>
-          <p class="lead">100 уровней на 15 картах, 15 внедорожников, магазин скинов и огромный край 2,4 × 2,4 км. Проходи уровни, зарабатывай деньги и собирай гараж мечты.</p>
+          <p class="lead">1000 уровней на 100 трассах, 21 машина (внедорожники и легковые), высокие горы, города, грязная река и мир 100 × 100 км. Настрой управление под себя и выбери вид из салона!</p>
 
           <div class="selectors">
             <div class="selector-row selector-row-head">
@@ -4840,8 +4973,8 @@ kbd {
           </div>
           <p class="mobile-hint">Газ, тормоз и руль — кнопками внизу экрана. Экран можно повернуть в настройках.</p>
         </div>
-        <div class="intro-corner" aria-hidden="true"><span>15</span> КАРТ · 100 УРОВНЕЙ <i></i></div>
-        <div class="intro-note" aria-hidden="true">2,4 КМ · 15 МАШИН · ЗАКАТ</div>
+        <div class="intro-corner" aria-hidden="true"><span>100</span> ТРАСС · 1000 УРОВНЕЙ <i></i></div>
+        <div class="intro-note" aria-hidden="true">100 × 100 КМ · 21 МАШИНА · ЗАКАТ</div>
       </section>
 
       <section id="finish" class="overlay finish is-hidden" aria-labelledby="finishTitle">
@@ -4872,12 +5005,12 @@ kbd {
         <div class="levels-card">
           <div class="levels-head">
             <div>
-              <div class="eyebrow"><span></span> 15 КАРТ · 100 УРОВНЕЙ</div>
+              <div class="eyebrow"><span></span> 100 ТРАСС · 1000 УРОВНЕЙ</div>
               <h2 id="levelsTitle">УРОВНИ</h2>
             </div>
             <button id="levelsCloseBtn" class="icon-btn modal-close" type="button" aria-label="Закрыть список уровней">✕</button>
           </div>
-          <div class="levels-progress" id="levelsProgress">Открыто 1 из 100 · ★ 0</div>
+          <div class="levels-progress" id="levelsProgress">Открыто 1 из 1000 · ★ 0</div>
           <div id="levelGrid" class="level-grid" role="list"></div>
         </div>
       </section>
@@ -4909,17 +5042,17 @@ kbd {
               <div class="eyebrow"><span></span> ОТКРЫТЫЙ МИР</div>
               <h2 id="worldmapTitle">КАРТА МИРА</h2>
             </div>
-            <div class="worldmap-meta" id="worldmapMeta">2,4 × 2,4 км · 15 маршрутов</div>
+            <div class="worldmap-meta" id="worldmapMeta">100 × 100 км · 100 трасс</div>
           </div>
           <div class="worldmap-view">
-            <canvas id="worldmapCanvas" width="900" height="900" aria-label="Карта открытого мира 2,4 на 2,4 километра"></canvas>
+            <canvas id="worldmapCanvas" width="900" height="900" aria-label="Карта открытого мира 100 на 100 километров"></canvas>
           </div>
           <div class="worldmap-legend">
             <span><i class="lg lg-car"></i> Вы</span>
-            <span><i class="lg lg-route"></i> 15 маршрутов</span>
+            <span><i class="lg lg-route"></i> 100 трасс</span>
             <span><i class="lg lg-gate"></i> Ворота</span>
             <span><i class="lg lg-camp"></i> Лагерь</span>
-            <span><i class="lg lg-village"></i> Посёлки ×4</span>
+            <span><i class="lg lg-village"></i> 2 города · 4 посёлка</span>
             <span><i class="lg lg-river"></i> Река</span>
             <span><i class="lg lg-road"></i> Дороги</span>
             <span><i class="lg lg-bridge"></i> Мосты</span>
@@ -4958,6 +5091,68 @@ kbd {
             </div>
           </div>
 
+          <div class="set-group">
+            <div class="set-head">
+              <span>Разрешение экрана</span>
+              <small id="resHint">как в пресете</small>
+            </div>
+            <div class="seg seg-4" id="resBtns" role="group" aria-label="Разрешение экрана">
+              <button type="button" data-res="auto"><b>Авто</b><small>пресет</small></button>
+              <button type="button" data-res="low"><b>50–60%</b><small>максимум FPS</small></button>
+              <button type="button" data-res="mid"><b>80%</b><small>баланс</small></button>
+              <button type="button" data-res="full"><b>100%</b><small>чётко</small></button>
+            </div>
+          </div>
+
+          <div class="set-group">
+            <div class="set-head">
+              <span>Вид камеры</span>
+              <small>клавиша C — переключить</small>
+            </div>
+            <div class="seg seg-5" id="camBtns" role="group" aria-label="Вид камеры">
+              <button type="button" data-cam="chase"><b>Третье лицо</b><small>обзор</small></button>
+              <button type="button" data-cam="close"><b>Ближний</b><small>плотнее</small></button>
+              <button type="button" data-cam="hood"><b>Капот</b><small>вперёд</small></button>
+              <button type="button" data-cam="first"><b>В салоне</b><small>от 1 лица</small></button>
+              <button type="button" data-cam="drone"><b>Сверху</b><small>дрон</small></button>
+            </div>
+          </div>
+
+          <div class="set-group">
+            <div class="set-head">
+              <span>Режим управления</span>
+              <small id="ctrlModeHint">кнопки на экране</small>
+            </div>
+            <div class="seg seg-3" id="ctrlModeBtns" role="group" aria-label="Режим управления">
+              <button type="button" data-ctrl-mode="buttons"><b>Кнопки</b><small>касание</small></button>
+              <button type="button" data-ctrl-mode="tilt"><b>Наклон</b><small>гироскоп</small></button>
+              <button type="button" data-ctrl-mode="keys"><b>Клавиатура</b><small>без кнопок</small></button>
+            </div>
+          </div>
+
+          <div class="set-group">
+            <div class="set-head">
+              <span>Кнопки управления: стиль и размер</span>
+              <small>кастомизация</small>
+            </div>
+            <div class="seg seg-4" id="styleBtns" role="group" aria-label="Стиль кнопок">
+              <button type="button" data-style="round"><b>Круг</b><small>мягкий</small></button>
+              <button type="button" data-style="square"><b>Квадрат</b><small>строгий</small></button>
+              <button type="button" data-style="neon"><b>Неон</b><small>свечение</small></button>
+              <button type="button" data-style="classic"><b>Классика</b><small>дерево</small></button>
+            </div>
+            <div class="seg seg-4 ctrl-size-seg" id="sizeBtns" role="group" aria-label="Размер кнопок">
+              <button type="button" data-size="s"><b>S</b><small>компакт</small></button>
+              <button type="button" data-size="m"><b>M</b><small>обычный</small></button>
+              <button type="button" data-size="l"><b>L</b><small>крупнее</small></button>
+              <button type="button" data-size="xl"><b>XL</b><small>максимум</small></button>
+            </div>
+            <div class="ctrl-actions">
+              <button id="ctrlEditBtn" class="btn-ghost" type="button">Расставить кнопки</button>
+              <button id="ctrlResetBtn" class="btn-ghost" type="button">Сбросить раскладку</button>
+            </div>
+          </div>
+
           <div class="set-toggles">
             <label class="toggle"><input id="setShadows" type="checkbox"><span class="toggle-ui" aria-hidden="true"></span><span>Тени</span></label>
             <label class="toggle"><input id="setEffects" type="checkbox"><span class="toggle-ui" aria-hidden="true"></span><span>Частицы и следы</span></label>
@@ -4966,7 +5161,7 @@ kbd {
             <label class="toggle"><input id="setFps" type="checkbox"><span class="toggle-ui" aria-hidden="true"></span><span>Счётчик FPS</span></label>
           </div>
 
-          <p class="set-note">«Ультра» включает шейдерную постобработку (bloom, цветокоррекцию, виньетку и зерно) — для мощного телефона. Текстуры земли, камней, дерева и кузова процедурные, звук синтезируется прямо в игре: двигатель, гравий, скольжение, ветер, птицы, удары и музыка. Настройки сохраняются и применяются сразу. Если FPS долго ниже 26, игра один раз включит «Низкую».</p>
+          <p class="set-note">«Ультра» включает шейдерную постобработку (bloom, цветокоррекцию, виньетку и зерно) — для мощного телефона. Текстуры земли, камней, дерева и кузова процедурные, звук синтезируется прямо в игре: двигатель, гравий, скольжение, ветер, птицы, удары и музыка. Настройки сохраняются и применяются сразу: разрешение экрана, вид камеры (третье лицо, капот, салон, дрон), режим управления (кнопки, наклон, клавиатура), стиль, размер и раскладка кнопок. Если FPS долго ниже 26, игра один раз включит «Низкую».</p>
           <button id="settingsCloseBtn" class="btn-primary btn-wide" type="button">Готово</button>
           <button id="menuBtn" class="btn-ghost btn-wide is-hidden" type="button">Выйти в меню</button>
         </div>
@@ -5376,6 +5571,9 @@ kbd {
       float rockMask = smoothstep(0.22, 0.52, slope + (rockNoise - 0.5) * 0.16);
       vec3 rockCol = mix(rock, rockLight, smoothstep(0.35, 0.8, n1 * 0.5 + rockNoise * 0.55));
       col = mix(col, rockCol, rockMask);
+      // High mountain flanks turn to bare grey rock and scree.
+      float highAlt = smoothstep(75.0, 175.0, vPos.y);
+      col = mix(col, rockCol * 0.9, highAlt * 0.84);
 
       float edgeNoise = (fbm(p * 0.55) - 0.5) * 0.2;
       float trail = smoothstep(0.16, 0.68, vTrail + edgeNoise);
@@ -5418,16 +5616,17 @@ kbd {
 
       // Wet mud flats, swampy lowlands and wide muddy river banks (matches W.mudAt in world.js).
       float mudN = fbm(p * 0.078 + vec2(19.0, -7.0));
-      float mudFlats = smoothstep(0.46, 0.62, mudN) * (1.0 - smoothstep(10.0, 21.0, vPos.y));
-      float wetBand = (1.0 - smoothstep(0.6, 3.2, vPos.y + 1.15)) * 0.86;
+      float lowMask = mix(1.0 - smoothstep(10.0, 21.0, vPos.y), 1.0 - smoothstep(55.0, 110.0, vPos.y), step(35.0, vPos.y));
+      float mudFlats = smoothstep(0.46, 0.62, mudN) * lowMask;
+      float wetBand = (1.0 - smoothstep(0.6, 3.2, vPos.y + 1.15)) * 0.86 * (1.0 - step(30.0, vPos.y));
       float mudMask = max(mudFlats, wetBand) * (1.0 - rockMask * 0.55) * (0.86 + 0.14 * n1);
       vec3 mudCol = mix(vec3(0.12, 0.078, 0.048), vec3(0.275, 0.185, 0.112), fine * 0.7 + n1 * 0.3);
       col = mix(col, mudCol, mudMask * 0.86);
       // wet sheen and rain puddles on the muddiest patches
       col += vec3(0.07, 0.085, 0.095) * mudMask * smoothstep(0.52, 0.88, vnoise(p * 1.7 + 4.0));
       // snow caps on the highest peaks
-      float snow = smoothstep(47.0, 56.0, vPos.y) * smoothstep(0.2, 0.55, N.y) * (1.0 - trail * 0.8) * (1.0 - mudMask);
-      col = mix(col, vec3(0.78, 0.82, 0.86), snow * 0.82);
+      float snow = smoothstep(205.0, 290.0, vPos.y + (n1 - 0.5) * 24.0) * smoothstep(0.16, 0.5, N.y) * (1.0 - trail * 0.8) * (1.0 - mudMask);
+      col = mix(col, vec3(0.80, 0.84, 0.88), snow * 0.84);
 
       vec3 L = normalize(uSunDir);
       float ndl = max(dot(N, L), 0.0);
@@ -5790,21 +5989,31 @@ kbd {
       float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 2.6);
       float d = max(vDepth, 0.0);
       float deepK = smoothstep(0.2, 1.75, d);
-      vec3 deep = vec3(0.03, 0.105, 0.145);
-      vec3 shallow = vec3(0.085, 0.22, 0.20);
-      vec3 skyRefl = mix(vec3(0.18, 0.28, 0.36), vec3(0.50, 0.54, 0.59), smoothstep(0.2, 0.8, fres));
+      // Dirty, silty river water: brown-green depths, muddy shallows and floating sediment plumes.
+      vec3 deep = vec3(0.085, 0.078, 0.048);
+      vec3 shallow = vec3(0.27, 0.195, 0.10);
+      vec3 skyRefl = mix(vec3(0.20, 0.24, 0.26), vec3(0.48, 0.49, 0.46), smoothstep(0.2, 0.8, fres));
       vec3 col = mix(shallow, deep, deepK);
       col *= 0.9 + wave * 0.16;
-      col = mix(col, skyRefl, clamp(fres * 0.42 + 0.05, 0.0, 0.55));
-      // Sparse sun glints on ripple crests (kept below 1.0 so there is no saturated plateau)
+      // Suspended mud clouds drifting downstream
+      float sed1 = vnoise(vec2(vPos.x * 0.33 + flow * 0.28, vPos.z * 0.17 - flow * 0.55));
+      float sed2 = vnoise(vec2(vPos.x * 1.15 - flow * 0.35, vPos.z * 0.72 + flow * 0.32));
+      float mudCloud = smoothstep(0.34, 0.82, sed1 * 0.62 + sed2 * 0.5);
+      col = mix(col, vec3(0.40, 0.285, 0.135), mudCloud * 0.42 * (1.0 - deepK * 0.35));
+      // Dark drifting debris / silt streaks
+      float streak = smoothstep(0.58, 0.84, vnoise(vec2(vPos.x * 0.85 + flow * 0.22, vPos.z * 0.42 - flow * 0.9)));
+      col = mix(col, vec3(0.105, 0.088, 0.052), streak * 0.3);
+      col = mix(col, skyRefl, clamp(fres * 0.36 + 0.04, 0.0, 0.5));
+      // Warm sun glints on ripple crests (kept below 1.0 so there is no saturated plateau)
       float gl = 0.30 + w2 * 0.17 + (w3 - 0.5) * 0.80;
-      float spark = pow(max(gl, 0.0), 10.0) * 3.0;
-      col += uSunColor * spark;
-      // Foam only in a narrow band along the shallow banks
-      float shore = smoothstep(0.0, 0.07, d) * (1.0 - smoothstep(0.16, 0.6, d));
+      float spark = pow(max(gl, 0.0), 10.0) * 2.6;
+      col += uSunColor * vec3(1.0, 0.88, 0.70) * spark;
+      // Wide muddy foam and scum along the shallow banks
+      float shore = smoothstep(0.0, 0.06, d) * (1.0 - smoothstep(0.2, 0.82, d));
       float ripple = vnoise(vec2(vPos.z * 0.65 - flow * 0.9, vPos.x * 0.9 + flow * 0.5));
-      float foam = shore * smoothstep(0.25, 0.75, ripple + wave * 0.12);
-      col = mix(col, vec3(0.84, 0.88, 0.86), clamp(foam * 0.85, 0.0, 0.85));
+      float foam = shore * smoothstep(0.22, 0.72, ripple + wave * 0.12);
+      vec3 scum = mix(vec3(0.62, 0.54, 0.38), vec3(0.78, 0.72, 0.56), mudCloud);
+      col = mix(col, scum, clamp(foam * 0.9, 0.0, 0.88));
       float dist = length(vPos - uCamPos);
       float fog = smoothstep(uFogStart, uFogEnd, dist);
       fog = fog * fog * (3.0 - 2.0 * fog);
@@ -5926,11 +6135,13 @@ kbd {
   const M = window.OMath;
   const W = {};
 
-  const WORLD = 1200;
+  const CORE = 1200;                        // detailed baked core around the camp (2.4 x 2.4 km)
+  const WORLD = 50000;                      // full open world: 100 km x 100 km (100 000 m)
   const GRID_N = 641;                       // 3.75 m per cell, tuned to terrain chunks
-  const GRID_CELL = (WORLD * 2) / (GRID_N - 1);
+  const GRID_CELL = (CORE * 2) / (GRID_N - 1);
   const hGrid = new Float32Array(GRID_N * GRID_N);
   const tGrid = new Float32Array(GRID_N * GRID_N);
+  W.CORE = CORE;
   W.WORLD = WORLD;
   W.GRID_N = GRID_N;
   W.GRID_CELL = GRID_CELL;
@@ -5957,6 +6168,16 @@ kbd {
     // Mountain wall around the far border
     h += 22.0 * M.smoothstep(520, 1500, r);
     h += 9.0 * M.smoothstep(650, 1650, r) * (M.fbm2(x * 0.006 + 31, z * 0.006 - 17) - 0.2);
+    // Far lands (outside the baked core): tall mountain ranges and high passes that can be driven on.
+    if (r > 900) {
+      const fm = M.smoothstep(950, 2300, r);
+      if (fm > 0) {
+        const rid = 1 - Math.abs(M.fbm2(x * 0.00032 + 3, z * 0.00032 - 7) * 2 - 1);
+        const rid2 = 1 - Math.abs(M.fbm2(x * 0.0013 - 11, z * 0.0013 + 5) * 2 - 1);
+        const broad = (M.fbm2(x * 0.00019 + 17, z * 0.00019 - 23) - 0.36) * 70;
+        h += fm * (broad + Math.pow(Math.max(0, rid), 1.6) * 175 + Math.pow(Math.max(0, rid2), 1.8) * 85);
+      }
+    }
     // Dry land never dips below the water table outside the carved river channel.
     return Math.max(h, WATER_Y + 2.6);
   }
@@ -5967,6 +6188,8 @@ kbd {
     { id: 'sever', name: 'Северный', x: 22, z: 205, r: 32, houses: 6, road: 'north' },
     { id: 'vostok', name: 'Восточный', x: 322, z: 70, r: 34, houses: 7, road: 'east' },
     { id: 'yuzhny', name: 'Южный', x: -118, z: -265, r: 30, houses: 5, road: 'south' },
+    { id: 'verhny', name: 'Верхний', x: 525, z: 104, r: 50, houses: 10, road: 'east', city: true },
+    { id: 'zarechny', name: 'Заречный', x: -545, z: 63, r: 48, houses: 10, road: 'west', city: true },
   ];
   W.VILLAGES = SETTLEMENTS;
 
@@ -5980,9 +6203,9 @@ kbd {
   W.RIVER_HALF = 27;
 
   for (let j = 0; j < GRID_N; j++) {
-    const z = -WORLD + j * GRID_CELL;
+    const z = -CORE + j * GRID_CELL;
     for (let i = 0; i < GRID_N; i++) {
-      const x = -WORLD + i * GRID_CELL;
+      const x = -CORE + i * GRID_CELL;
       hGrid[j * GRID_N + i] = baseHeight(x, z);
     }
   }
@@ -5990,12 +6213,12 @@ kbd {
   // Carve the river channel: wide muddy banks and a deep bed under the water line.
   (function carveRiver() {
     for (let j = 0; j < GRID_N; j++) {
-      const z = -WORLD + j * GRID_CELL;
+      const z = -CORE + j * GRID_CELL;
       const rx = riverX(z);
-      const i0 = Math.max(0, Math.floor((rx - 32 + WORLD) / GRID_CELL));
-      const i1 = Math.min(GRID_N - 1, Math.ceil((rx + 32 + WORLD) / GRID_CELL));
+      const i0 = Math.max(0, Math.floor((rx - 32 + CORE) / GRID_CELL));
+      const i1 = Math.min(GRID_N - 1, Math.ceil((rx + 32 + CORE) / GRID_CELL));
       for (let i = i0; i <= i1; i++) {
-        const x = -WORLD + i * GRID_CELL;
+        const x = -CORE + i * GRID_CELL;
         const d = Math.abs(x - rx);
         if (d >= 31) continue;
         const prof = 1 - M.smoothstep(7.5, 31, d);
@@ -6009,21 +6232,21 @@ kbd {
   // Flatten the settlement pads so houses, roads and parked cars stand on level ground.
   for (const st of SETTLEMENTS) {
     let sum = 0, cnt = 0;
-    const i0 = Math.max(0, Math.floor((st.x - 12 + WORLD) / GRID_CELL));
-    const i1 = Math.min(GRID_N - 1, Math.ceil((st.x + 12 + WORLD) / GRID_CELL));
-    const j0 = Math.max(0, Math.floor((st.z - 12 + WORLD) / GRID_CELL));
-    const j1 = Math.min(GRID_N - 1, Math.ceil((st.z + 12 + WORLD) / GRID_CELL));
+    const i0 = Math.max(0, Math.floor((st.x - 12 + CORE) / GRID_CELL));
+    const i1 = Math.min(GRID_N - 1, Math.ceil((st.x + 12 + CORE) / GRID_CELL));
+    const j0 = Math.max(0, Math.floor((st.z - 12 + CORE) / GRID_CELL));
+    const j1 = Math.min(GRID_N - 1, Math.ceil((st.z + 12 + CORE) / GRID_CELL));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { sum += hGrid[j * GRID_N + i]; cnt++; }
-    st.h = cnt ? sum / cnt : hGrid[Math.round((st.z + WORLD) / GRID_CELL) * GRID_N + Math.round((st.x + WORLD) / GRID_CELL)];
+    st.h = cnt ? sum / cnt : hGrid[Math.round((st.z + CORE) / GRID_CELL) * GRID_N + Math.round((st.x + CORE) / GRID_CELL)];
     const R = st.r + 9;
-    const a0 = Math.max(0, Math.floor((st.x - R + WORLD) / GRID_CELL));
-    const a1 = Math.min(GRID_N - 1, Math.ceil((st.x + R + WORLD) / GRID_CELL));
-    const b0 = Math.max(0, Math.floor((st.z - R + WORLD) / GRID_CELL));
-    const b1 = Math.min(GRID_N - 1, Math.ceil((st.z + R + WORLD) / GRID_CELL));
+    const a0 = Math.max(0, Math.floor((st.x - R + CORE) / GRID_CELL));
+    const a1 = Math.min(GRID_N - 1, Math.ceil((st.x + R + CORE) / GRID_CELL));
+    const b0 = Math.max(0, Math.floor((st.z - R + CORE) / GRID_CELL));
+    const b1 = Math.min(GRID_N - 1, Math.ceil((st.z + R + CORE) / GRID_CELL));
     for (let j = b0; j <= b1; j++) {
-      const wz = -WORLD + j * GRID_CELL;
+      const wz = -CORE + j * GRID_CELL;
       for (let i = a0; i <= a1; i++) {
-        const wx = -WORLD + i * GRID_CELL;
+        const wx = -CORE + i * GRID_CELL;
         const d = Math.hypot(wx - st.x, wz - st.z);
         if (d >= R) continue;
         const flat = (1 - M.smoothstep(st.r * 0.7, R, d)) * 0.94;
@@ -6101,23 +6324,42 @@ kbd {
       for (let d = -20; d <= 20; d++) targetH[(s0 + d + N) % N] += wh * Math.exp(-Math.pow(d / ws, 2));
     }
 
-    for (let i = 0; i < N; i++) {
-      const cx = rx[i], cz = rz[i], th = targetH[i];
-      const i0 = Math.max(0, Math.floor((cx - CARVE_R + WORLD) / GRID_CELL));
-      const i1 = Math.min(GRID_N - 1, Math.ceil((cx + CARVE_R + WORLD) / GRID_CELL));
-      const j0 = Math.max(0, Math.floor((cz - CARVE_R + WORLD) / GRID_CELL));
-      const j1 = Math.min(GRID_N - 1, Math.ceil((cz + CARVE_R + WORLD) / GRID_CELL));
-      for (let j = j0; j <= j1; j++) {
-        const wz = -WORLD + j * GRID_CELL;
-        for (let ii = i0; ii <= i1; ii++) {
-          const wx = -WORLD + ii * GRID_CELL;
-          const d = Math.hypot(wx - cx, wz - cz);
-          if (d >= CARVE_R) continue;
-          const w = 1 - M.smoothstep(2.9, 8.6, d);
-          const idx = j * GRID_N + ii;
-          hGrid[idx] = M.lerp(hGrid[idx], th, w * 0.88);
-          const m = 1 - M.smoothstep(2.7, 7.2, d);
-          if (m > tGrid[idx]) tGrid[idx] = m;
+    if (def.far) {
+      // Far routes are carved procedurally (no baked grid): limit longitudinal grade so every mountain pass is drivable.
+      const step = Math.max(0.14, 0.22 * spacing);
+      for (let pass = 0; pass < 60; pass++) {
+        for (let i = 0; i < N; i++) {
+          const prev = (i - 1 + N) % N;
+          const diff = targetH[i] - targetH[prev];
+          if (diff > step) targetH[i] = targetH[prev] + step;
+          else if (diff < -step) targetH[i] = targetH[prev] - step;
+        }
+        for (let i = N - 1; i >= 0; i--) {
+          const next = (i + 1) % N;
+          const diff = targetH[i] - targetH[next];
+          if (diff > step) targetH[i] = targetH[next] + step;
+          else if (diff < -step) targetH[i] = targetH[next] - step;
+        }
+      }
+    } else {
+      for (let i = 0; i < N; i++) {
+        const cx = rx[i], cz = rz[i], th = targetH[i];
+        const i0 = Math.max(0, Math.floor((cx - CARVE_R + CORE) / GRID_CELL));
+        const i1 = Math.min(GRID_N - 1, Math.ceil((cx + CARVE_R + CORE) / GRID_CELL));
+        const j0 = Math.max(0, Math.floor((cz - CARVE_R + CORE) / GRID_CELL));
+        const j1 = Math.min(GRID_N - 1, Math.ceil((cz + CARVE_R + CORE) / GRID_CELL));
+        for (let j = j0; j <= j1; j++) {
+          const wz = -CORE + j * GRID_CELL;
+          for (let ii = i0; ii <= i1; ii++) {
+            const wx = -CORE + ii * GRID_CELL;
+            const d = Math.hypot(wx - cx, wz - cz);
+            if (d >= CARVE_R) continue;
+            const w = 1 - M.smoothstep(2.9, 8.6, d);
+            const idx = j * GRID_N + ii;
+            hGrid[idx] = M.lerp(hGrid[idx], th, w * 0.88);
+            const m = 1 - M.smoothstep(2.7, 7.2, d);
+            if (m > tGrid[idx]) tGrid[idx] = m;
+          }
         }
       }
     }
@@ -6148,23 +6390,84 @@ kbd {
       difficulty: def.difficulty, gateCount: def.gateCount, accent: def.accent || [0.86, 0.31, 0.105],
       mapCenter: def.mapCenter || [0, 0], mapRadius: def.mapRadius || 84,
       ROUTE_N: N, routeX: rx, routeZ: rz, routeTanX: tx, routeTanZ: tz,
-      totalLen, startSample: 18,
+      totalLen, startSample: 18, far: !!def.far, targetH, spacing,
       bbox: [minX, minZ, maxX, maxZ],
       routePos, routeNearest, distToRoute, gates: [], gateOrder: [],
     };
   }
 
   function gridSample(arr, x, z) {
-    const gx = M.clamp((x + WORLD) / GRID_CELL, 0, GRID_N - 1.0001);
-    const gz = M.clamp((z + WORLD) / GRID_CELL, 0, GRID_N - 1.0001);
+    const gx = M.clamp((x + CORE) / GRID_CELL, 0, GRID_N - 1.0001);
+    const gz = M.clamp((z + CORE) / GRID_CELL, 0, GRID_N - 1.0001);
     const ix = Math.floor(gx), iz = Math.floor(gz);
     const fx = gx - ix, fz = gz - iz;
     const idx = iz * GRID_N + ix;
     const a = arr[idx], b = arr[idx + 1], c = arr[idx + GRID_N], d = arr[idx + GRID_N + 1];
     return M.lerp(M.lerp(a, b, fx), M.lerp(c, d, fx), fz);
   }
-  W.heightAt = (x, z) => gridSample(hGrid, x, z);
-  W.trailAt = (x, z) => gridSample(tGrid, x, z);
+
+  // Far-world route corridors: spatial hash of far-route samples so terrain follows the carved trail.
+  const farTracks = [];
+  const CORR_CELL = 20;
+  const farCorridor = new Map();
+  function corrKey(cx, cz) { return cx + ',' + cz; }
+  function buildFarCorridor() {
+    farTracks.length = 0;
+    for (const tr of tracks) if (tr.far) farTracks.push(tr);
+    for (const tr of farTracks) {
+      for (let i = 0; i < tr.ROUTE_N; i += 4) {
+        const cx = Math.floor(tr.routeX[i] / CORR_CELL), cz = Math.floor(tr.routeZ[i] / CORR_CELL);
+        const k = corrKey(cx, cz);
+        let arr = farCorridor.get(k);
+        if (!arr) { arr = []; farCorridor.set(k, arr); }
+        arr.push(tr, i);
+      }
+    }
+  }
+  function farNearest(x, z) {
+    // quick bbox rejection against far routes (usually none when exploring the core)
+    let any = false;
+    for (let t = 0; t < farTracks.length; t++) {
+      const bb = farTracks[t].bbox;
+      if (x >= bb[0] - 16 && x <= bb[2] + 16 && z >= bb[1] - 16 && z <= bb[3] + 16) { any = true; break; }
+    }
+    if (!any) return null;
+    const cx = Math.floor(x / CORR_CELL), cz = Math.floor(z / CORR_CELL);
+    let bd = 1e9, best = null, bi = -1;
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const arr = farCorridor.get(corrKey(cx + dx, cz + dz));
+        if (!arr) continue;
+        for (let k = 0; k < arr.length; k += 2) {
+          const tr = arr[k], i0 = arr[k + 1];
+          for (let d = -4; d <= 4; d++) {
+            const i = (i0 + d + tr.ROUTE_N) % tr.ROUTE_N;
+            const ddx = tr.routeX[i] - x, ddz = tr.routeZ[i] - z;
+            const dd = ddx * ddx + ddz * ddz;
+            if (dd < bd) { bd = dd; best = tr; bi = i; }
+          }
+        }
+      }
+    }
+    if (!best) return null;
+    return { tr: best, i: bi, d: Math.sqrt(bd) };
+  }
+  function farHeightAt(x, z) {
+    let h = baseHeight(x, z);
+    const nf = farNearest(x, z);
+    if (nf && nf.d < 11.8) {
+      const w = (1 - M.smoothstep(5.4, 11.8, nf.d));
+      h = M.lerp(h, nf.tr.targetH[nf.i], w);
+    }
+    return h;
+  }
+  function farTrailAt(x, z) {
+    const nf = farNearest(x, z);
+    if (!nf) return 0;
+    return 1 - M.smoothstep(2.8, 7.6, nf.d);
+  }
+  W.heightAt = (x, z) => (x >= -CORE && x <= CORE && z >= -CORE && z <= CORE) ? gridSample(hGrid, x, z) : farHeightAt(x, z);
+  W.trailAt = (x, z) => (x >= -CORE && x <= CORE && z >= -CORE && z <= CORE) ? gridSample(tGrid, x, z) : farTrailAt(x, z);
   W.heightGrad = (x, z) => {
     const e = 1.0;
     return [
@@ -6236,14 +6539,14 @@ kbd {
       for (let i = 0; i < rn; i++) {
         const cx = raw[i][0], cz = raw[i][1], th = targetH[i];
         const rdRiver = Math.abs(cx - riverX(cz));
-        const i0 = Math.max(0, Math.floor((cx - Rr + WORLD) / GRID_CELL));
-        const i1 = Math.min(GRID_N - 1, Math.ceil((cx + Rr + WORLD) / GRID_CELL));
-        const j0 = Math.max(0, Math.floor((cz - Rr + WORLD) / GRID_CELL));
-        const j1 = Math.min(GRID_N - 1, Math.ceil((cz + Rr + WORLD) / GRID_CELL));
+        const i0 = Math.max(0, Math.floor((cx - Rr + CORE) / GRID_CELL));
+        const i1 = Math.min(GRID_N - 1, Math.ceil((cx + Rr + CORE) / GRID_CELL));
+        const j0 = Math.max(0, Math.floor((cz - Rr + CORE) / GRID_CELL));
+        const j1 = Math.min(GRID_N - 1, Math.ceil((cz + Rr + CORE) / GRID_CELL));
         for (let j = j0; j <= j1; j++) {
-          const wz = -WORLD + j * GRID_CELL;
+          const wz = -CORE + j * GRID_CELL;
           for (let ii = i0; ii <= i1; ii++) {
-            const wx = -WORLD + ii * GRID_CELL;
+            const wx = -CORE + ii * GRID_CELL;
             const d = Math.hypot(wx - cx, wz - cz);
             if (d >= Rr) continue;
             const idx = j * GRID_N + ii;
@@ -6342,7 +6645,9 @@ kbd {
     return h;
   };
 
+  W.inRiverZone = (x, z) => Math.abs(z) <= CORE && Math.abs(x) <= CORE;
   W.waterInfo = (x, z) => {
+    if (!W.inRiverZone(x, z)) return { depth: 0, onBridge: false };
     if (W.bridgeAt(x, z) !== null) return { depth: 0, onBridge: true };
     if (Math.abs(x - riverX(z)) > 30) return { depth: 0, onBridge: false };
     const depth = WATER_Y - W.heightAt(x, z);
@@ -6352,8 +6657,14 @@ kbd {
   // Mud flats, swampy lowlands and wide muddy river banks (mirrors the tint in the terrain shader).
   W.mudAt = (x, z) => {
     const h = W.heightAt(x, z);
+    const core = Math.abs(x) <= CORE && Math.abs(z) <= CORE;
     if (h <= WATER_Y + 0.04) return 0;
     const n = M.fbm2(x * 0.078 + 19, z * 0.078 - 7);
+    if (!core) {
+      // High mountain valleys: occasional muddy patches on the flats.
+      const lowF = 1 - M.smoothstep(55, 105, h);
+      return M.smoothstep(0.53, 0.68, n) * lowF * 0.85;
+    }
     const low = 1 - M.smoothstep(10, 21, h);
     const nearRiver = 1 - M.smoothstep(90, 240, Math.abs(x - riverX(z)));
     const flats = M.smoothstep(0.49, 0.64, n) * low * (0.62 + 0.38 * nearRiver);
@@ -6434,7 +6745,78 @@ kbd {
     });
   }
 
+  // --- 85 more distant tracks spread over the full 100 x 100 km world (100 tracks total) ---
+  (function addFarTracks() {
+    const NAMES = ['Гран-при', 'Кольцо', 'Серпантин', 'Овал', 'Ралли', 'Горная', 'Трасса', 'Курган', 'Перегон',
+      'Петля', 'Кряж', 'Долина', 'Плато', 'Обрыв', 'Простор', 'Ветер', 'Заря', 'Гребень'];
+    const TAGS = ['Гонка', 'Спринт', 'Серпантин', 'Овал', 'Ралли', 'Горы'];
+    const ACC = [[0.88,0.31,0.105],[0.88,0.58,0.14],[0.65,0.75,0.28],[0.34,0.6,0.86],[0.7,0.4,0.8],[0.9,0.45,0.35],[0.4,0.75,0.65]];
+    const cand = [];
+    for (let gi = 0; gi < 10; gi++) for (let gj = 0; gj < 10; gj++) {
+      const cx0 = -45000 + gi * 10000, cz0 = -45000 + gj * 10000;
+      if (Math.abs(cx0) < 6000 && Math.abs(cz0) < 6000) continue;
+      cand.push([gi, gj]);
+    }
+    let made = 0;
+    for (let q = 0; q < cand.length && made < 85; q++) {
+      if (q % 9 === 4) continue;
+      const gi = cand[q][0], gj = cand[q][1];
+      const seed = 900 + made * 37;
+      const rnd = M.rng(seed);
+      const cx = M.clamp(-45000 + gi * 10000 + (rnd() - 0.5) * 4200, -47800, 47800);
+      const cz = M.clamp(-45000 + gj * 10000 + (rnd() - 0.5) * 4200, -47800, 47800);
+      const kind = made % 5;
+      const rot = rnd() * Math.PI * 2;
+      let pts;
+      if (kind === 0) {
+        // speedway oval
+        const rx = 150 + rnd() * 65, rz = 80 + rnd() * 32;
+        const cs = Math.cos(rot), sn = Math.sin(rot);
+        pts = [];
+        for (let k = 0; k < 12; k++) {
+          const a = -Math.PI / 2 + (k / 12) * Math.PI * 2;
+          const rr = 0.97 + rnd() * 0.05;
+          const x = Math.cos(a) * rx * rr, z = Math.sin(a) * rz * rr;
+          pts.push([Math.round((cx + x * cs - z * sn) * 10) / 10, Math.round((cz + x * sn + z * cs) * 10) / 10]);
+        }
+      } else if (kind === 2) {
+        // serpentine with S-curves along the long axis
+        const rx = 175 + rnd() * 55, rz = 62 + rnd() * 26;
+        const cs = Math.cos(rot), sn = Math.sin(rot);
+        pts = [];
+        for (let k = 0; k < 14; k++) {
+          const a = -Math.PI / 2 + (k / 14) * Math.PI * 2;
+          const wig = Math.sin(a * 3 + 0.6) * rz * 0.32;
+          const x = Math.cos(a) * rx, zz = Math.sin(a) * rz + wig;
+          pts.push([Math.round((cx + x * cs - zz * sn) * 10) / 10, Math.round((cz + x * sn + zz * cs) * 10) / 10]);
+        }
+      } else if (kind === 4) {
+        // grand prix: large irregular circuit
+        pts = genLoop(cx, cz, 150 + rnd() * 60, 125 + rnd() * 45, rot, seed + 1, 14);
+      } else {
+        // technical circuit / mountain hairpin loop
+        pts = genLoop(cx, cz, 95 + rnd() * 65, 90 + rnd() * 60, rot, seed + 2, kind === 3 ? 13 : 10);
+      }
+      const gateCount = 7 + (made % 5);
+      const diff = 1 + (made % 8);
+      const baseName = NAMES[made % NAMES.length];
+      let suffix = made >= NAMES.length ? ' ' + (Math.floor(made / NAMES.length) + 1) : '';
+      while (TRACK_DEFS.some((d) => d.name === baseName + suffix)) suffix = ' ' + (parseInt(suffix.trim() || '0', 10) + 2);
+      const lenApprox = kind === 0 ? 720 : kind === 4 ? 900 : 780;
+      const whoops = [];
+      const wn = 5 + (made % 3);
+      for (let w = 0; w < wn; w++) whoops.push(Math.round((w + 0.5) * 560 / wn));
+      TRACK_DEFS.push({
+        id: 'far' + (made + 1), name: baseName + suffix, tag: TAGS[made % TAGS.length], done: 'ТРАССА',
+        difficulty: diff, gateCount, desc: 'Дальняя трасса ' + (made + 1) + ' в 100 × 100 км мире: ' + TAGS[made % TAGS.length].toLowerCase() + ', крутые горные склоны и затяжные повороты.',
+        cp: pts, whoops, whoopHeight: 1.2 + (diff - 1) * 0.12,
+        mapCenter: [cx, cz], mapRadius: Math.max(100, lenApprox * 0.13), accent: ACC[made % ACC.length], far: true,
+      });
+      made++;
+    }
+  })();
   const tracks = TRACK_DEFS.map((def, i) => buildTrack(def, i));
+  buildFarCorridor();
   W.tracks = tracks;
 
   // Gates and aliases
@@ -6506,10 +6888,13 @@ kbd {
       gateObstacles.push({ x: g.x + cs * lx, z: g.z - sn * lx, r: 0.38 });
     }
   }
-  for (const tr of tracks) {
+  W.prepareGates = (tr) => {
+    if (!tr || !tr.gates.length || tr.gateBuilder || tr.gateMesh) return;
     tr.gateBuilder = new M.Builder();
     for (const g of tr.gates) addGateMesh(tr.gateBuilder, g, tr.accent);
-  }
+  };
+  // Only the 15 core tracks build their gate meshes upfront; the 85 far tracks upload lazily when selected.
+  for (const tr of tracks) if (!tr.far) W.prepareGates(tr);
   W.gateObstacles = gateObstacles;
 
   // --- Village, bridges and other hand-built static landmarks (one mesh for the whole map) ---
@@ -6662,16 +7047,19 @@ kbd {
       const fr = roadFrameNear(rd, st.x, st.z);
       st.fr = fr;
       const n = st.houses;
+      const spacingH = st.city ? Math.min(10.5, (st.r * 1.25) / Math.max(1, (n - 1) / 2)) : 11.5;
+      const houseScale = st.city ? 0.86 : 0.96;
       for (let i = 0; i < n; i++) {
-        const along = -((n - 1) / 2) * 11.5 + i * 11.5 + ((i % 2) ? 1.2 : -1.2);
+        const along = -((n - 1) / 2) * spacingH + i * spacingH + ((i % 2) ? 1.2 : -1.2);
         const side = (i % 2 === 0) ? 1 : -1;
-        const lat = side * (rd.w * 0.5 + 8.6);
+        const lat = side * (rd.w * 0.5 + (st.city ? 9.4 : 8.6));
         const x = fr.x + fr.tx * along + fr.nx * lat, z = fr.z + fr.tz * along + fr.nz * lat;
         const yaw = Math.atan2(-side * fr.nx, -side * fr.nz);
-        addHouse(x, z, yaw, 0.9 + ((i + si * 2) % 4) * 0.04, i + si * 7, roofs[(i + si) % 2]);
+        addHouse(x, z, yaw, houseScale + ((i + si * 2) % 4) * 0.04, i + si * 7, roofs[(i + si + (st.city ? 1 : 0)) % 2]);
       }
-      for (let k = 0; k < 3; k++) {
-        const along = (-1 + k) * 12.5 + si * 3.7;
+      const nParked = st.city ? 5 : 3;
+      for (let k = 0; k < nParked; k++) {
+        const along = (-1 + k * (2 / (nParked - 1))) * (st.city ? 23 : 12.5) + si * 3.7;
         const side = k % 2 ? 1 : -1;
         const lat = side * (rd.w * 0.5 + 2.5);
         const x = fr.x + fr.tx * along + fr.nx * lat, z = fr.z + fr.tz * along + fr.nz * lat;
@@ -6873,8 +7261,8 @@ kbd {
   W.trafficBuilder = trafficBuilder;
   W.staticObstacles = staticObstacles;
   W.stats = {
-    tracks: tracks.length, gates: allGates.length, worldSize: WORLD * 2, streaming: true,
-    roads: W.roads.length, bridges: W.bridges.length, settlements: SETTLEMENTS.length, houses: 25, traffic: W.traffic.length,
+    tracks: tracks.length, gates: allGates.length, worldSize: WORLD * 2, farTracks: farTracks.length, streaming: true,
+    roads: W.roads.length, bridges: W.bridges.length, settlements: SETTLEMENTS.length, cities: 2, houses: 45, traffic: W.traffic.length,
   };
 
   // Build the river water surface strip (positions, uv, water depth at each vertex).
@@ -6883,7 +7271,7 @@ kbd {
     const verts = [];
     const idx = [];
     for (let j = 0; j <= nz; j++) {
-      const z = -WORLD + (j / nz) * WORLD * 2;
+      const z = -CORE + (j / nz) * CORE * 2;
       const rx = riverX(z);
       for (let i = 0; i < cols; i++) {
         const t = i / (cols - 1);
@@ -7128,11 +7516,92 @@ kbd {
       { x: 0.92, y: 0.655, z: -1.2, front: false, scale: 1.07 },
     ],
   };
+  function passWheels(c) {
+    return [
+      { x: -c.wheelX, y: c.wheelY, z: c.wheelZ, front: true, scale: c.wheelS },
+      { x: c.wheelX, y: c.wheelY, z: c.wheelZ, front: true, scale: c.wheelS },
+      { x: -c.wheelX, y: c.wheelY, z: -c.wheelZ, front: false, scale: c.wheelS },
+      { x: c.wheelX, y: c.wheelY, z: -c.wheelZ, front: false, scale: c.wheelS },
+    ];
+  }
+
+  // --- Passenger cars: sedans, hatchbacks, coupes, crossovers, a race car and a limo ---
+  const PASSENGER_CFG = {
+    sedan: { len: 4.55, wid: 1.82, gc: 0.3, cabZ: -0.18, cabL: 2.05, cabH: 0.55, wheelX: 0.82, wheelY: 0.42, wheelZ: 1.38, wheelS: 0.82 },
+    coupe: { len: 4.4, wid: 1.86, gc: 0.26, cabZ: -0.28, cabL: 1.78, cabH: 0.45, wheelX: 0.84, wheelY: 0.42, wheelZ: 1.34, wheelS: 0.84, spoiler: true },
+    hatch: { len: 3.92, wid: 1.74, gc: 0.3, cabZ: -0.38, cabL: 1.95, cabH: 0.62, wheelX: 0.77, wheelY: 0.4, wheelZ: 1.16, wheelS: 0.76 },
+    crossover: { len: 4.55, wid: 1.88, gc: 0.44, cabZ: -0.2, cabL: 2.25, cabH: 0.68, wheelX: 0.83, wheelY: 0.48, wheelZ: 1.4, wheelS: 0.92 },
+    sport: { len: 4.35, wid: 1.94, gc: 0.22, cabZ: -0.32, cabL: 1.65, cabH: 0.4, wheelX: 0.88, wheelY: 0.42, wheelZ: 1.35, wheelS: 0.86, spoiler: true, bigWing: true },
+    limo: { len: 5.3, wid: 1.9, gc: 0.3, cabZ: -0.1, cabL: 2.65, cabH: 0.58, wheelX: 0.85, wheelY: 0.43, wheelZ: 1.62, wheelS: 0.86, chromeTrim: true },
+  };
+  function makePassenger(cfg) {
+    return function (P) {
+      const b = new M.Builder();
+      const main = P.main, hi = P.hi, stripe = P.stripe;
+      const trim = [0.065, 0.075, 0.085], trim2 = [0.15, 0.165, 0.175];
+      const glass = [0.045, 0.085, 0.12], chrome = [0.64, 0.67, 0.70];
+      const lightW = [1.0, 0.9, 0.68], lightR = [0.9, 0.09, 0.06];
+      const L = cfg.len, Wd = cfg.wid, g = cfg.gc;
+      const cabTop = g + 1.16 + cfg.cabH;
+      // Underbody + lower body + shoulder
+      b.box(0, g + 0.26, 0, Wd * 0.93, 0.26, L * 0.96, trim);
+      b.box(0, g + 0.6, 0, Wd, 0.5, L, main);
+      b.box(0, g + 0.88, 0, Wd * 0.975, 0.13, L * 0.96, hi);
+      // Hood and boot lid
+      b.box(0, g + 0.96, L * 0.31, Wd * 0.86, 0.055, L * 0.32, hi);
+      b.box(0, g + 0.95, -L * 0.37, Wd * 0.86, 0.06, L * 0.25, hi);
+      // Greenhouse: glass volume with body-coloured pillars and roof
+      const cy = g + 1.16 + cfg.cabH * 0.5;
+      b.box(0, cy, cfg.cabZ, Wd * 0.85, cfg.cabH, cfg.cabL, glass);
+      b.box(0, cabTop + 0.02, cfg.cabZ, Wd * 0.8, 0.08, cfg.cabL * 0.93, hi);
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          b.box(sx * Wd * 0.43, cy, cfg.cabZ + sz * cfg.cabL * 0.46, 0.095, cfg.cabH * 0.98, 0.13, main);
+        }
+        b.box(sx * Wd * 0.432, cy, cfg.cabZ + cfg.cabL * 0.05, 0.055, cfg.cabH * 0.9, 0.09, main);
+        // side stripe, mirrors and door handles
+        b.box(sx * (Wd / 2 + 0.013), g + 0.62, 0.05, 0.018, 0.12, L * 0.78, stripe);
+        b.box(sx * (Wd / 2 + 0.11), g + 1.0, cfg.cabZ + cfg.cabL * 0.4, 0.17, 0.085, 0.2, trim2);
+        b.box(sx * (Wd / 2 + 0.018), g + 0.78, cfg.cabZ + 0.3, 0.03, 0.05, 0.2, chrome);
+      }
+      // Bumpers, grille, lights
+      b.box(0, g + 0.4, L / 2 + 0.05, Wd * 0.97, 0.24, 0.15, cfg.chromeTrim ? chrome : trim2);
+      b.box(0, g + 0.4, -L / 2 - 0.05, Wd * 0.97, 0.24, 0.15, cfg.chromeTrim ? chrome : trim2);
+      b.box(0, g + 0.66, L / 2 + 0.035, Wd * 0.42, 0.16, 0.06, chrome);
+      for (const sx of [-Wd * 0.34, Wd * 0.34]) {
+        b.box(sx, g + 0.68, L / 2 + 0.05, 0.34, 0.15, 0.055, lightW);
+        b.box(sx, g + 0.68, -L / 2 - 0.05, 0.34, 0.15, 0.055, lightR);
+      }
+      // Door seams (subtle dark strips)
+      for (const sx of [-1, 1]) {
+        b.box(sx * (Wd / 2 + 0.014), g + 0.52, cfg.cabZ + cfg.cabL * 0.48, 0.02, 0.4, 0.035, trim);
+        b.box(sx * (Wd / 2 + 0.014), g + 0.52, cfg.cabZ - cfg.cabL * 0.25, 0.02, 0.4, 0.035, trim);
+      }
+      if (cfg.spoiler) {
+        const sz = -L / 2 + 0.18, sy = g + 1.12;
+        b.box(0, sy + 0.02, sz, Wd * 0.86, 0.06, 0.3, trim2);
+        for (const sx of [-Wd * 0.32, Wd * 0.32]) b.box(sx, sy - 0.1, sz, 0.07, 0.2, 0.14, trim2);
+        if (cfg.bigWing) {
+          b.box(0, sy + 0.16, sz - 0.05, Wd * 1.02, 0.055, 0.4, hi);
+          for (const sx of [-Wd * 0.52, Wd * 0.52]) b.box(sx, sy + 0.04, sz - 0.05, 0.04, 0.3, 0.46, trim2);
+        }
+      }
+      return b;
+    };
+  }
+  const buildSedan = makePassenger(PASSENGER_CFG.sedan);
+  const buildCoupe = makePassenger(PASSENGER_CFG.coupe);
+  const buildHatch = makePassenger(PASSENGER_CFG.hatch);
+  const buildCrossover = makePassenger(PASSENGER_CFG.crossover);
+  const buildSport = makePassenger(PASSENGER_CFG.sport);
+  const buildLimo = makePassenger(PASSENGER_CFG.limo);
+  for (const k of Object.keys(PASSENGER_CFG)) WHEEL_SETS[k] = passWheels(PASSENGER_CFG[k]);
+
   const BASE_PAL = {
     main: [0.83, 0.31, 0.105], hi: [0.91, 0.37, 0.135], stripe: [0.9, 0.83, 0.68],
     tan: [0.57, 0.45, 0.28], rust: [0.78, 0.35, 0.12],
   };
-  const BUILDERS = { lynx: buildLynx, bison: buildBison, dragonfly: buildDragonfly };
+  const BUILDERS = { lynx: buildLynx, bison: buildBison, dragonfly: buildDragonfly, sedan: buildSedan, coupe: buildCoupe, hatch: buildHatch, crossover: buildCrossover, sport: buildSport, limo: buildLimo };
 
   // Skins change the body palette of any vehicle
   const skins = [
@@ -7168,6 +7637,13 @@ kbd {
     car('gyurza', 'Гюрза', 'Зелёный багги', 'dragonfly', '#4aa02c', 'Ядовито-зелёный багги: скорость и точность в поворотах.', 30.2, 19.6, 1.2, 5600, { main: [0.20, 0.46, 0.15], hi: [0.40, 0.68, 0.22], stripe: [0.9, 0.9, 0.4] }),
     car('fantom', 'Фантом', 'Чёрный призрак', 'bison', '#2a3038', 'Тёмный вездеход с бесшумным ходом и ровной тягой.', 27, 16.2, 1.06, 7000, { main: [0.065, 0.075, 0.095], hi: [0.16, 0.18, 0.23], stripe: [0.82, 0.84, 0.86], tan: [0.22, 0.24, 0.27], rust: [0.55, 0.18, 0.1] }),
     car('atlas', 'Атлас', 'Флагманский багги', 'dragonfly', '#e2d9b8', 'Флагманский багги: лучшие скорость, разгон и управляемость.', 31, 20.2, 1.24, 9500, { main: [0.82, 0.80, 0.72], hi: [0.97, 0.84, 0.40], stripe: [0.15, 0.18, 0.22], tan: [0.45, 0.42, 0.36] }),
+    // --- Passenger cars (легковые): free starter sedan + five models for the garage ---
+    car('volga', 'Волга', 'Классический седан', 'sedan', '#d7dde0', 'Первый легковой автомобиль: мягкий ход, ровная управляемость и просторный салон.', 25.5, 15.2, 1.0, 0, { main: [0.72, 0.76, 0.78], hi: [0.86, 0.89, 0.90], stripe: [0.16, 0.26, 0.38] }),
+    car('gorod', 'Горожанка', 'Городской хэтчбек', 'hatch', '#3aa6b8', 'Компактный и юркий хэтчбек для городских улиц и узких грунтовок.', 24.5, 15.8, 1.12, 650, { main: [0.12, 0.48, 0.56], hi: [0.22, 0.65, 0.72], stripe: [0.92, 0.9, 0.85] }),
+    car('kometa', 'Комета', 'Спортивное купе', 'coupe', '#c72a22', 'Низкое купе с цепким рулём и быстрым разгоном на прямиках.', 30.5, 19.2, 1.12, 1700, { main: [0.68, 0.10, 0.08], hi: [0.9, 0.22, 0.12], stripe: [0.96, 0.92, 0.82] }),
+    car('kross', 'Кроссовер', 'Семейный кроссовер', 'crossover', '#516a45', 'Высокий легковой кроссовер: комфорт города и уверенность на грязи.', 26, 16.0, 1.0, 2500, { main: [0.25, 0.35, 0.20], hi: [0.38, 0.49, 0.29], stripe: [0.88, 0.85, 0.75] }),
+    car('zarya', 'Заря', 'Гоночный болид', 'sport', '#f2c21c', 'Гоночная легковушка с антикрылом: максимальная скорость и резкие виражи.', 32.5, 20.4, 1.24, 3600, { main: [0.96, 0.73, 0.08], hi: [1.0, 0.86, 0.28], stripe: [0.09, 0.10, 0.12] }),
+    car('korol', 'Король дорог', 'Представительский седан', 'limo', '#1b1e24', 'Длинный статусный седан с хромом: солидный ход и мощный мотор.', 29, 16.8, 1.02, 5200, { main: [0.075, 0.085, 0.11], hi: [0.17, 0.19, 0.23], stripe: [0.78, 0.66, 0.32] }),
   ];
 
   W.cars = cars;
@@ -7182,40 +7658,45 @@ kbd {
   };
 })();
 </script>
-    <script>/* ХРЕБЕТ — 100 уровней на 15 картах */
+    <script>/* ХРЕБЕТ — 1000 уровней на 100 трассах (10 ступеней сложности) */
 (function () {
   'use strict';
   const W = window.OWorld;
   const TIERS = [
     { id: 'std', name: 'Стандарт', note: 'Спокойный заезд для разминки.', factor: 1.0, rewardMul: 1.0 },
-    { id: 'timed', name: 'На время', note: 'Цель плотнее на 7%.', factor: 0.93, rewardMul: 1.12 },
+    { id: 'timed', name: 'На время', note: 'Цель плотнее на 6%.', factor: 0.94, rewardMul: 1.12 },
     { id: 'fog', name: 'Туман', note: 'Видимость хуже, цель на 12% жёстче.', factor: 0.88, rewardMul: 1.25 },
-    { id: 'sunset', name: 'Закат', note: 'Скользкий грунт на закате, цель на 16% жёстче.', factor: 0.84, rewardMul: 1.4 },
-    { id: 'hard', name: 'Жёсткий', note: 'Только для опытных: цель на 20% жёстче.', factor: 0.80, rewardMul: 1.58 },
-    { id: 'extreme', name: 'Экстрим', note: 'Предельная концентрация и цель на 24% жёстче.', factor: 0.76, rewardMul: 1.8 },
-    { id: 'legend', name: 'Легенда', note: 'Финальное испытание: цель на 28% жёстче.', factor: 0.72, rewardMul: 2.05 },
+    { id: 'sunset', name: 'Закат', note: 'Скользкий грунт на закате, цель на 18% жёстче.', factor: 0.82, rewardMul: 1.4 },
+    { id: 'hard', name: 'Жёсткий', note: 'Только для опытных: цель на 24% жёстче.', factor: 0.76, rewardMul: 1.58 },
+    { id: 'extreme', name: 'Экстрим', note: 'Предельная концентрация и цель на 30% жёстче.', factor: 0.70, rewardMul: 1.8 },
+    { id: 'legend', name: 'Легенда', note: 'Финальное испытание: цель на 35% жёстче.', factor: 0.65, rewardMul: 2.05 },
+    { id: 'storm', name: 'Ураган', note: 'Ветер, грязь и цель на 40% жёстче.', factor: 0.60, rewardMul: 2.35 },
+    { id: 'hell', name: 'Ад', note: 'Почти без права на ошибку: цель на 45% жёстче.', factor: 0.55, rewardMul: 2.7 },
+    { id: 'immortal', name: 'Бессмертный', note: 'Вершина мастерства: цель вдвое жёстче.', factor: 0.50, rewardMul: 3.1 },
   ];
+  const TOTAL = 1000;
+  const TRACKS = W.tracks.length;
   const levels = [];
-  for (let i = 1; i <= 100; i++) {
-    const mapIndex = (i - 1) % 15;
+  for (let i = 1; i <= TOTAL; i++) {
+    const mapIndex = (i - 1) % TRACKS;
     const tr = W.tracks[mapIndex];
-    const tier = Math.floor((i - 1) / 15);
+    const tier = Math.floor((i - 1) / TRACKS);
     const t = TIERS[Math.min(tier, TIERS.length - 1)];
     const base = tr.totalLen / (20 + tr.difficulty * 1.2) + 6.5 + tr.gateCount * 0.28;
-    const targetTime = Math.max(9, Math.round(base * t.factor * 10) / 10);
+    const targetTime = Math.max(8, Math.round(base * t.factor * 10) / 10);
     const reward = Math.round((180 + tr.difficulty * 70 + tr.gateCount * 12) * t.rewardMul);
     levels.push({
       id: i, mapIndex, mapNo: mapIndex + 1, trackId: tr.id, trackName: tr.name,
-      tier, tierName: t.name, tierNote: t.note, targetTime, reward,
+      tier, tierName: t.name, tierNote: t.note, targetTime, reward, difficulty: tier + 1,
       gates: tr.gateCount, len: Math.round(tr.totalLen),
       title: 'Уровень ' + i, subtitle: tr.name + ' · ' + t.name,
     });
   }
   const OLevels = {
-    total: 100, tiers: TIERS, levels,
-    get(n) { const id = Math.max(1, Math.min(100, Math.round(Number(n) || 1))); return levels[id - 1]; },
+    total: TOTAL, tiers: TIERS, levels, trackCount: TRACKS,
+    get(n) { const id = Math.max(1, Math.min(TOTAL, Math.round(Number(n) || 1))); return levels[id - 1]; },
     starsFor(time, level) {
-      const t = typeof level === 'number' ? levels[Math.max(0, Math.min(99, level - 1))] : level;
+      const t = typeof level === 'number' ? levels[Math.max(0, Math.min(TOTAL - 1, level - 1))] : level;
       if (!t) return 1;
       if (time <= t.targetTime) return 3;
       if (time <= t.targetTime * 1.2) return 2;
@@ -7225,7 +7706,7 @@ kbd {
   window.OLevels = OLevels;
 })();
 </script>
-    <script>/* ХРЕБЕТ — профиль игрока: деньги, покупки, скины, прогресс 100 уровней */
+    <script>/* ХРЕБЕТ — профиль игрока: деньги, покупки, скины, прогресс 1000 уровней */
 (function () {
   'use strict';
   const W = window.OWorld;
@@ -7233,7 +7714,7 @@ kbd {
   const KEY = 'hrebet_profile_v3';
   const DEFAULT = () => ({
     money: 500,
-    ownedCars: ['lynx', 'bison', 'dragonfly'],
+    ownedCars: ['lynx', 'bison', 'dragonfly', 'volga'],
     ownedSkins: ['orig'],
     skin: 'orig',
     car: 'lynx',
@@ -7255,13 +7736,13 @@ kbd {
           if (!Array.isArray(data.ownedSkins)) data.ownedSkins = base.ownedSkins;
           data.ownedCars = data.ownedCars.filter((id) => W.cars.some((c) => c.id === id));
           data.ownedSkins = data.ownedSkins.filter((id) => W.skins.some((s) => s.id === id));
-          for (const id of ['lynx', 'bison', 'dragonfly']) if (!data.ownedCars.includes(id)) data.ownedCars.push(id);
+          for (const id of ['lynx', 'bison', 'dragonfly', 'volga']) if (!data.ownedCars.includes(id) && W.cars.some((c) => c.id === id)) data.ownedCars.push(id);
           if (!data.ownedSkins.includes('orig')) data.ownedSkins.push('orig');
           if (!data.ownedCars.includes(data.car)) data.car = 'lynx';
           if (!data.ownedSkins.includes(data.skin)) data.skin = 'orig';
           data.money = Math.max(0, Math.floor(Number(data.money) || 0));
-          data.unlocked = Math.max(1, Math.min(100, Math.floor(Number(data.unlocked) || 1)));
-          data.selectedLevel = Math.max(1, Math.min(100, Math.floor(Number(data.selectedLevel) || 1)));
+          data.unlocked = Math.max(1, Math.min(1000, Math.floor(Number(data.unlocked) || 1)));
+          data.selectedLevel = Math.max(1, Math.min(1000, Math.floor(Number(data.selectedLevel) || 1)));
           if (data.selectedLevel > data.unlocked) data.selectedLevel = data.unlocked;
           if (!data.stars || typeof data.stars !== 'object') data.stars = {};
           if (!data.best || typeof data.best !== 'object') data.best = {};
@@ -7312,7 +7793,7 @@ kbd {
       data.skin = id; save(); return { ok: true };
     },
     selectLevel(n) {
-      const id = Math.max(1, Math.min(100, Math.round(Number(n) || 1)));
+      const id = Math.max(1, Math.min(1000, Math.round(Number(n) || 1)));
       if (id > data.unlocked) return { ok: false, reason: 'locked' };
       data.selectedLevel = id; save(); return { ok: true };
     },
@@ -7332,11 +7813,11 @@ kbd {
       else reward = Math.round(lv.reward * 0.08);
       data.money += reward;
       let unlockedNew = false;
-      if (n >= data.unlocked && n < 100) { data.unlocked = n + 1; unlockedNew = true; }
+      if (n >= data.unlocked && n < 1000) { data.unlocked = n + 1; unlockedNew = true; }
       save();
       return { reward, first, unlockedNew, unlockedLevel: data.unlocked, stars: P.stars(n), best: data.best[String(n)] };
     },
-    unlockAllForQA() { data.unlocked = 100; data.money = 50000; save(); },
+    unlockAllForQA() { data.unlocked = 1000; data.money = 500000; save(); },
   };
 })();
 </script>
@@ -7435,6 +7916,15 @@ kbd {
       O.waterMesh.count = wm.count;
     }
     O.uploadBuilder = uploadBuilder;
+    O.uploadTrackGates = (tr) => {
+      if (!tr) return;
+      if (W.prepareGates) W.prepareGates(tr);
+      if (!tr.gateMesh && tr.gateBuilder && tr.gateBuilder.i.length) {
+        tr.gateMesh = uploadBuilder(tr.gateBuilder);
+        tr.gateMesh.count = tr.gateBuilder.i.length;
+        delete tr.gateBuilder;
+      }
+    };
     O.uploadTerrain = (data, indices) => makeVao(
       data,
       28,
@@ -7896,12 +8386,14 @@ kbd {
     let trees = 0;
     for (let n = 0; n < 106; n++) {
       const x = x0 + rnd() * SIZE, z = z0 + rnd() * SIZE;
-      if (W.heightAt(x, z) > 43) continue;                       // bare peaks
-      if (M.fbm2(x * 0.022 + 50, z * 0.022 - 30) < 0.558) continue;
+      const hT = W.heightAt(x, z);
+      const farZone = Math.abs(x) > W.CORE || Math.abs(z) > W.CORE;
+      if (hT > (farZone ? 200 : 43)) continue;                   // bare peaks (far mountain forests grow higher)
+      if (M.fbm2(x * 0.022 + 50, z * 0.022 - 30) < (farZone ? 0.515 : 0.558)) continue;
       if (blockedByRoute(x, z, 10.5)) continue;
       if (nearGate(x, z, 7.5)) continue;
       if (W.trailAt(x, z) > 0.2) continue;
-      if (Math.abs(x - W.riverX(z)) < 31) continue;
+      if (W.inRiverZone && W.inRiverZone(x, z) && Math.abs(x - W.riverX(z)) < 31) continue;
       if (W.inSettlement && W.inSettlement(x, z, 1)) continue;
       const sc = 0.78 + rnd() * 1.05;
       addTree(b, x, W.heightAt(x, z) - 0.15, z, sc, rnd);
@@ -7915,7 +8407,7 @@ kbd {
       if (blockedByRoute(x, z, 7.6)) continue;
       if (nearGate(x, z, 6.2)) continue;
       if (W.trailAt(x, z) > 0.25) continue;
-      if (Math.abs(x - W.riverX(z)) < 26) continue;
+      if (W.inRiverZone && W.inRiverZone(x, z) && Math.abs(x - W.riverX(z)) < 26) continue;
       if (W.inSettlement && W.inSettlement(x, z, -1)) continue;
       const big = rnd() < 0.08 ? 1.75 : 1;
       const size = (0.85 + rnd() * 2.5) * big;
@@ -8049,9 +8541,10 @@ kbd {
           const dd = Math.hypot(dx, dz);
           if (dd > R) continue;
           const h = W.heightAt(x, z);
-          if (h > 44 || h < W.WATER_Y + 0.32) continue;
+          const farG = Math.abs(x) > W.CORE || Math.abs(z) > W.CORE;
+          if (h > (farG ? 190 : 44) || h < W.WATER_Y + 0.32) continue;
           if (W.trailAt(x, z) > 0.16) continue;
-          if (Math.abs(x - W.riverX(z)) < 27) continue;
+          if (W.inRiverZone && W.inRiverZone(x, z) && Math.abs(x - W.riverX(z)) < 27) continue;
           if (W.inSettlement && W.inSettlement(x, z, -12)) continue;
           if (nearGate(x, z, 4.2)) continue;
           const gr = W.heightGrad(x, z);
@@ -8191,6 +8684,7 @@ kbd {
   try { savedSettings = JSON.parse(localStorage.getItem('hrebet_settings_v2') || 'null'); } catch (e) { /* ignore */ }
   const q0 = savedSettings && A.QUALITY[savedSettings.quality] ? savedSettings.quality : defaultQuality();
   const qc0 = A.QUALITY[q0];
+  const savedCtrl = savedSettings && savedSettings.ctrl && typeof savedSettings.ctrl === 'object' ? savedSettings.ctrl : null;
   A.settings = {
     quality: q0,
     shadows: savedSettings && typeof savedSettings.shadows === 'boolean' ? savedSettings.shadows : qc0.shadows,
@@ -8199,14 +8693,33 @@ kbd {
     orientation: savedSettings && ['landscape', 'portrait', 'auto'].includes(savedSettings.orientation) ? savedSettings.orientation : 'auto',
     textures: savedSettings && typeof savedSettings.textures === 'boolean' ? savedSettings.textures : true,
     music: savedSettings && typeof savedSettings.music === 'boolean' ? savedSettings.music : true,
+    resolution: savedSettings && ['auto', 'low', 'mid', 'full'].includes(savedSettings.resolution) ? savedSettings.resolution : 'auto',
+    camera: savedSettings && ['chase', 'close', 'hood', 'first', 'drone'].includes(savedSettings.camera) ? savedSettings.camera : 'chase',
+    controlMode: savedSettings && ['buttons', 'tilt', 'keys'].includes(savedSettings.controlMode) ? savedSettings.controlMode : 'buttons',
+    ctrl: {
+      size: savedCtrl && ['s', 'm', 'l', 'xl'].includes(savedCtrl.size) ? savedCtrl.size : 'm',
+      style: savedCtrl && ['round', 'square', 'neon', 'classic'].includes(savedCtrl.style) ? savedCtrl.style : 'round',
+      pos: savedCtrl && savedCtrl.pos && typeof savedCtrl.pos === 'object' ? savedCtrl.pos : null,
+    },
   };
   A.orientationMode = A.settings.orientation;
+  A.camMode = A.settings.camera;
+  A.ctrlEditing = false;
+  A.CAM_MODES = ['chase', 'close', 'hood', 'first', 'drone'];
+  A.CAM_LABELS = { chase: 'Третье лицо', close: 'Ближний', hood: 'Капот', first: 'В салоне', drone: 'Сверху (дрон)' };
   A.gfx = { scale: qc0.scale, dprCap: qc0.dprCap, shadows: A.settings.shadows, fogStart: qc0.fogStart, fogEnd: qc0.fogEnd, drawDist: qc0.drawDist, fx: A.settings.effects ? qc0.fx : 0.22, showFps: A.settings.showFps, postFx: !!qc0.postFx, textures: A.settings.textures !== false, dynScale: 1 };
+  A.saveSettings = () => {
+    try { localStorage.setItem('hrebet_settings_v2', JSON.stringify(A.settings)); } catch (e) { /* ignore */ }
+  };
   A.applySettings = (save) => {
     const qc = A.QUALITY[A.settings.quality] || A.QUALITY.medium;
+    let rScale = qc.scale, rDpr = qc.dprCap;
+    if (A.settings.resolution === 'low') { rScale = Math.min(rScale, 0.55); rDpr = Math.min(rDpr, 1.0); }
+    else if (A.settings.resolution === 'mid') { rScale = Math.min(rScale, 0.82); rDpr = Math.min(rDpr, 1.2); }
+    else if (A.settings.resolution === 'full') { rScale = Math.max(rScale, 1.0); rDpr = Math.max(rDpr, 1.6); }
     A.gfx = {
-      scale: qc.scale,
-      dprCap: qc.dprCap,
+      scale: rScale,
+      dprCap: rDpr,
       shadows: !!A.settings.shadows,
       fogStart: qc.fogStart,
       fogEnd: qc.fogEnd,
@@ -8245,9 +8758,100 @@ kbd {
     if (R.setMusic) R.setMusic.checked = A.settings.music !== false;
     if (R.fps) R.fps.classList.toggle('is-hidden', !A.settings.showFps);
     document.documentElement.dataset.quality = A.settings.quality;
+    document.documentElement.dataset.resolution = A.settings.resolution;
     if (R.qualityBtns) document.documentElement.dataset.postfx = A.gfx.postFx ? '1' : '0';
-    if (save) {
-      try { localStorage.setItem('hrebet_settings_v2', JSON.stringify(A.settings)); } catch (e) { /* ignore */ }
+    // Active state of the new settings groups
+    const markGroup = (sel, attr, val) => {
+      const root = document.querySelector(sel);
+      if (!root) return;
+      for (const b of root.querySelectorAll('button')) {
+        const on = b.dataset[attr] === val;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    };
+    markGroup('#resBtns', 'res', A.settings.resolution);
+    markGroup('#camBtns', 'cam', A.settings.camera);
+    markGroup('#ctrlModeBtns', 'ctrlMode', A.settings.controlMode);
+    markGroup('#styleBtns', 'style', A.settings.ctrl.style);
+    markGroup('#sizeBtns', 'size', A.settings.ctrl.size);
+    const resHint = document.getElementById('resHint');
+    if (resHint) resHint.textContent = A.settings.resolution === 'auto' ? 'как в пресете' : (A.settings.resolution === 'full' ? '100% разрешение' : A.settings.resolution === 'mid' ? '80% разрешение' : '55% разрешение');
+    const cmh = document.getElementById('ctrlModeHint');
+    if (cmh) cmh.textContent = A.settings.controlMode === 'tilt' ? 'руль наклоном телефона' : (A.settings.controlMode === 'keys' ? 'клавиатура, кнопки скрыты' : 'кнопки на экране');
+    if (A.applyControls) A.applyControls();
+    if (save) A.saveSettings();
+  };
+  A.applyControls = () => {
+    const ctrl = A.settings.ctrl || {};
+    const de = document.documentElement;
+    de.dataset.ctrlStyle = ctrl.style || 'round';
+    de.dataset.ctrlSize = ctrl.size || 'm';
+    de.dataset.ctrlMode = A.settings.controlMode || 'buttons';
+    const labels = { left: 'ВЛЕВО', right: 'ВПРАВО', brake: 'ТОРМОЗ', gas: 'ГАЗ' };
+    for (const btn of R.tbtns) {
+      const act = btn.dataset.act;
+      if (labels[act]) btn.dataset.actLabel = labels[act];
+      const p = ctrl.pos && ctrl.pos[act];
+      if (p && isFinite(p.x) && isFinite(p.y)) {
+        btn.classList.add('is-custom');
+        // Store/apply the button CENTRE as a viewport percentage; CSS translates by -50%.
+        btn.style.left = (M.clamp(p.x, 0.04, 0.96) * 100).toFixed(2) + '%';
+        btn.style.top = (M.clamp(p.y, 0.04, 0.96) * 100).toFixed(2) + '%';
+      } else {
+        btn.classList.remove('is-custom');
+        btn.style.left = '';
+        btn.style.top = '';
+      }
+    }
+    if (R.ctrlEditBtn) R.ctrlEditBtn.textContent = A.ctrlEditing ? 'Готово' : 'Расставить кнопки';
+  };
+  A.setCameraMode = (m) => {
+    if (!A.CAM_MODES.includes(m)) return;
+    A.settings.camera = m;
+    A.camMode = m;
+    A.saveSettings();
+    const root = document.getElementById('camBtns');
+    if (root) for (const b of root.querySelectorAll('button')) {
+      const on = b.dataset.cam === m;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    if (A.state !== 'menu' && A.showToast) A.showToast('Вид камеры: ' + (A.CAM_LABELS[m] || m));
+  };
+  A.cycleCamera = () => {
+    const i = A.CAM_MODES.indexOf(A.camMode || 'chase');
+    A.setCameraMode(A.CAM_MODES[(i + 1) % A.CAM_MODES.length]);
+  };
+  A.setResolution = (r) => {
+    if (!['auto', 'low', 'mid', 'full'].includes(r)) return;
+    A.settings.resolution = r;
+    A.applySettings(true);
+  };
+  A.setControlMode = (m) => {
+    if (!['buttons', 'tilt', 'keys'].includes(m)) return;
+    A.settings.controlMode = m;
+    A.applySettings(true);
+    if (A.showToast) A.showToast(m === 'tilt' ? 'Руль: наклон телефона' : (m === 'keys' ? 'Управление: клавиатура' : 'Управление: кнопки на экране'));
+  };
+  A.setCtrlStyle = (st) => { if (['round', 'square', 'neon', 'classic'].includes(st)) { A.settings.ctrl.style = st; A.applySettings(true); } };
+  A.setCtrlSize = (sz) => { if (['s', 'm', 'l', 'xl'].includes(sz)) { A.settings.ctrl.size = sz; A.applySettings(true); } };
+  A.resetCtrlLayout = () => { A.settings.ctrl.pos = null; A.applyControls(); A.saveSettings(); if (A.showToast) A.showToast('Раскладка кнопок сброшена'); };
+  A.setCtrlEditing = (on) => {
+    A.ctrlEditing = !!on;
+    document.documentElement.classList.toggle('ctrl-editing', A.ctrlEditing);
+    const done = document.getElementById('ctrlEditDone');
+    if (done) done.classList.toggle('is-hidden', !A.ctrlEditing);
+    if (A.ctrlEditing) {
+      if (A.settings.controlMode !== 'buttons') { A.settings.controlMode = 'buttons'; A.applySettings(true); }
+      if (A.state === 'menu' && A.startFree) A.startFree();
+      if (A.closeSettings) A.closeSettings();
+      A.applyControls();
+      if (A.showToast) A.showToast('Перетащите кнопки по экрану');
+    } else {
+      A.applyControls();
+      A.saveSettings();
+      if (A.showToast) A.showToast('Раскладка кнопок сохранена');
     }
   };
   A.setQuality = (q) => {
@@ -8336,6 +8940,22 @@ kbd {
     if (R.setFps) R.setFps.addEventListener('change', () => { A.settings.showFps = R.setFps.checked; A.applySettings(true); });
     if (R.setTextures) R.setTextures.addEventListener('change', () => { A.settings.textures = R.setTextures.checked; A.applySettings(true); });
     if (R.setMusic) R.setMusic.addEventListener('change', () => { A.settings.music = R.setMusic.checked; A.applySettings(true); });
+    const bindGroup = (sel, attr, fn) => {
+      const root = document.querySelector(sel);
+      if (!root) return;
+      for (const b of root.querySelectorAll('button')) b.addEventListener('click', () => fn(b.dataset[attr]));
+    };
+    bindGroup('#resBtns', 'res', A.setResolution);
+    bindGroup('#camBtns', 'cam', A.setCameraMode);
+    bindGroup('#ctrlModeBtns', 'ctrlMode', A.setControlMode);
+    bindGroup('#styleBtns', 'style', A.setCtrlStyle);
+    bindGroup('#sizeBtns', 'size', A.setCtrlSize);
+    const cEdit = document.getElementById('ctrlEditBtn');
+    if (cEdit) cEdit.addEventListener('click', () => A.setCtrlEditing(true));
+    const cReset = document.getElementById('ctrlResetBtn');
+    if (cReset) cReset.addEventListener('click', () => A.resetCtrlLayout());
+    const cDone = document.getElementById('ctrlEditDone');
+    if (cDone) cDone.addEventListener('click', () => A.setCtrlEditing(false));
     if (R.introSettingsBtn) R.introSettingsBtn.addEventListener('click', () => A.openSettings());
     if (R.hudSettingsBtn) R.hudSettingsBtn.addEventListener('click', () => A.openSettings());
     if (R.settingsCloseBtn) R.settingsCloseBtn.addEventListener('click', () => A.closeSettings());
@@ -8729,7 +9349,9 @@ kbd {
         return;
       }
       if (e.repeat) return;
+      if (e.code === 'KeyC') { A.cycleCamera(); return; }
       if (e.code === 'Escape') {
+        if (A.ctrlEditing) { A.setCtrlEditing(false); return; }
         if (A.shopOpen && A.closeShop) A.closeShop();
         else if (A.levelsOpen && A.closeLevels) A.closeLevels();
         else if (A.worldMapOpen && A.closeWorldMap) A.closeWorldMap();
@@ -8761,10 +9383,41 @@ kbd {
     window.addEventListener('blur', releaseKeys);
     document.addEventListener('visibilitychange', () => { if (document.hidden) releaseKeys(); });
 
+    // Tilt steering (device orientation, zeroed on the first reading)
+    A.tiltZero = null;
+    A.tiltSteer = 0;
+    window.addEventListener('deviceorientation', (e) => {
+      if (typeof e.gamma !== 'number') return;
+      if (A.tiltZero === null) A.tiltZero = e.gamma;
+      const v = -(e.gamma - A.tiltZero) / 22;
+      A.tiltSteer = M.clamp(v, -1, 1);
+    });
     for (const btn of R.tbtns) {
       const act = btn.dataset.act;
       const down = (e) => {
         e.preventDefault();
+        if (A.ctrlEditing) {
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          const rect0 = btn.getBoundingClientRect();
+          const gx = e.clientX - (rect0.left + rect0.width / 2);
+          const gy = e.clientY - (rect0.top + rect0.height / 2);
+          const move = (ev) => {
+            const vw = window.innerWidth || 390, vh = window.innerHeight || 844;
+            if (!A.settings.ctrl.pos) A.settings.ctrl.pos = {};
+            A.settings.ctrl.pos[act] = { x: M.clamp((ev.clientX - gx) / vw, 0.04, 0.96), y: M.clamp((ev.clientY - gy) / vh, 0.04, 0.96) };
+            A.applyControls();
+          };
+          const upE = () => {
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', upE);
+            window.removeEventListener('pointercancel', upE);
+            A.saveSettings();
+          };
+          window.addEventListener('pointermove', move);
+          window.addEventListener('pointerup', upE);
+          window.addEventListener('pointercancel', upE);
+          return;
+        }
         A.touch[act] = true;
         btn.classList.add('is-down');
         try { btn.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
@@ -8781,16 +9434,19 @@ kbd {
       btn.addEventListener('contextmenu', (e) => e.preventDefault());
     }
     R.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-    window.addEventListener('resize', () => { A.minimapDirty = true; });
+    window.addEventListener('resize', () => { A.minimapDirty = true; if (A.applyControls) A.applyControls(); });
   };
 
   A.readInput = () => {
     const inp = A.curInput;
-    inp.gas = !!A.keys.gas || !!A.touch.gas;
-    inp.brake = !!A.keys.brake || !!A.touch.brake;
-    inp.left = !!A.keys.left || !!A.touch.left;
-    inp.right = !!A.keys.right || !!A.touch.right;
+    const mode = A.settings.controlMode || 'buttons';
+    const useT = mode !== 'keys';
+    inp.gas = !!A.keys.gas || (useT && !!A.touch.gas);
+    inp.brake = !!A.keys.brake || (useT && !!A.touch.brake);
+    inp.left = !!A.keys.left || (useT && !!A.touch.left);
+    inp.right = !!A.keys.right || (useT && !!A.touch.right);
     inp.hand = !!A.keys.hand;
+    inp.tilt = mode === 'tilt' && !inp.left && !inp.right ? (A.tiltSteer || 0) : 0;
     return inp;
   };
 
@@ -8823,6 +9479,18 @@ kbd {
     if (surface !== lastSurface) { lastSurface = surface; R.surface.textContent = surface; }
     const topSpeed = (A.carDef && A.carDef.topSpeed) || 26;
     R.speedFill.style.width = Math.min(100, (Math.abs(car.speed) / topSpeed) * 100).toFixed(1) + '%';
+    // Cockpit steering wheel overlay for first-person views
+    const wheelHud = document.getElementById('wheelHud');
+    if (wheelHud) {
+      const on = (A.camMode === 'first' || A.camMode === 'hood') && (A.state === 'playing' || A.state === 'free' || A.state === 'countdown' || A.state === 'finished');
+      wheelHud.classList.toggle('is-hidden', !on);
+      if (on) {
+        const svg = wheelHud.querySelector('.wheel-svg');
+        if (svg) svg.style.transform = 'rotate(' + (-car.steer * 95).toFixed(1) + 'deg)';
+        const note = wheelHud.querySelector('.wheel-hud-note');
+        if (note) note.textContent = (A.camMode === 'first' ? 'ВИД ИЗ САЛОНА' : 'ВИД С КАПОТА') + ' · C — СМЕНИТЬ';
+      }
+    }
 
     const showTarget = A.state === 'playing' || A.state === 'countdown';
     if (showTarget !== targetShown) {
@@ -9009,7 +9677,8 @@ kbd {
     const img = c.createImageData(RES, RES);
     const stops = [
       [-6, [38, 68, 55]], [2, [62, 94, 52]], [9, [95, 106, 58]], [17, [128, 113, 68]],
-      [25, [122, 111, 96]], [33, [146, 140, 130]], [42, [210, 210, 202]], [52, [246, 246, 240]],
+      [28, [122, 111, 96]], [48, [146, 140, 130]], [90, [128, 126, 120]], [150, [156, 152, 144]],
+      [215, [196, 198, 200]], [300, [240, 244, 248]], [360, [252, 253, 255]],
     ];
     const D = img.data;
     for (let j = 0; j < RES; j++) {
@@ -9076,25 +9745,41 @@ kbd {
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(worldMapBase, 0, 0, S, S);
 
-    // Settlement markers: little amber house clusters for all four towns
+    // Settlement markers: house clusters in the core, compact dots on the full 100 x 100 km map
     if (W.VILLAGES) {
       for (const st of W.VILLAGES) {
         const sx = toX(st.x), sy = toY(st.z);
-        for (const off of [[-7, 2], [4, 5], [-1, -6], [8, -4], [-9, -4]]) {
-          ctx.fillStyle = st.id === 'village' ? '#ffd08a' : '#e7b06b';
-          ctx.strokeStyle = 'rgba(26,17,10,0.9)'; ctx.lineWidth = 2.5;
-          ctx.fillRect(sx + off[0] - 5, sy + off[1] - 4, 10, 8);
-          ctx.strokeRect(sx + off[0] - 5, sy + off[1] - 4, 10, 8);
+        if (W.WORLD <= 3000) {
+          for (const off of [[-7, 2], [4, 5], [-1, -6], [8, -4], [-9, -4]]) {
+            ctx.fillStyle = st.id === 'village' ? '#ffd08a' : '#e7b06b';
+            ctx.strokeStyle = 'rgba(26,17,10,0.9)'; ctx.lineWidth = 2.5;
+            ctx.fillRect(sx + off[0] - 5, sy + off[1] - 4, 10, 8);
+            ctx.strokeRect(sx + off[0] - 5, sy + off[1] - 4, 10, 8);
+          }
+        } else {
+          ctx.beginPath();
+          ctx.arc(sx, sy, st.city ? 7 : 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = st.city ? '#ffcf7a' : '#e7b06b';
+          ctx.strokeStyle = 'rgba(20,14,9,0.95)'; ctx.lineWidth = 2;
+          ctx.fill(); ctx.stroke();
         }
       }
     }
 
-    // Subtle 400 m grid
-    ctx.strokeStyle = 'rgba(10,16,18,0.2)';
+    // Subtle 10 km grid over the 100 x 100 km world
+    ctx.strokeStyle = 'rgba(10,16,18,0.24)';
     ctx.lineWidth = 1.5;
-    for (let m = -800; m <= 800; m += 400) {
+    for (let m = -40000; m <= 40000; m += 10000) {
       ctx.beginPath(); ctx.moveTo(toX(m), pad); ctx.lineTo(toX(m), S - pad); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(pad, toY(m)); ctx.lineTo(S - pad, toY(m)); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,244,223,0.72)';
+    ctx.font = '600 15px "Segoe UI", Arial, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let m = -40000; m <= 40000; m += 10000) {
+      const label = m === 0 ? '0' : (m < 0 ? '−' : '+') + Math.abs(m / 1000) + ' км';
+      ctx.fillText(label, toX(m), S - pad + 12);
+      ctx.fillText(label, pad - 18, toY(m));
     }
     // Border vignette
     ctx.strokeStyle = 'rgba(255, 240, 218, 0.16)';
@@ -9106,7 +9791,7 @@ kbd {
       ctx.lineJoin = 'round'; ctx.lineCap = 'round';
       const drawRiverPath = () => {
         ctx.beginPath();
-        for (let zz = -W.WORLD, k = 0; zz <= W.WORLD; zz += 26, k++) {
+        for (let zz = -W.CORE, k = 0; zz <= W.CORE; zz += 26, k++) {
           const xx = toX(W.riverX(zz)), yy = toY(zz);
           if (k === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
         }
@@ -9138,35 +9823,47 @@ kbd {
     }
 
     const tr = W.track;
-    // Routes
+    // Routes: 100 tracks — non-active ones are thin, the current track is bold with gates
     for (const t of W.tracks) {
       const active = t === tr;
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
       const drawPath = () => {
         ctx.beginPath();
-        for (let i = 0; i < t.ROUTE_N; i += 3) {
+        const step = active ? 3 : 6;
+        for (let i = 0; i < t.ROUTE_N; i += step) {
           const px = toX(t.routeX[i]), py = toY(t.routeZ[i]);
           if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
         }
         ctx.closePath();
       };
-      drawPath();
-      ctx.strokeStyle = 'rgba(8, 12, 14, 0.78)';
-      ctx.lineWidth = active ? 14 : 11;
-      ctx.stroke();
-      drawPath();
-      ctx.strokeStyle = 'rgb(' + t.accent.map((v) => Math.round(v * 255)).join(',') + ')';
-      ctx.lineWidth = active ? 8 : 5.5;
-      ctx.stroke();
-      // gates
-      for (const g of t.gates) {
-        ctx.beginPath();
-        ctx.arc(toX(g.x), toY(g.z), active ? 7 : 5.5, 0, Math.PI * 2);
-        ctx.fillStyle = active ? '#fff4df' : 'rgba(245,236,218,0.86)';
-        ctx.fill();
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = 'rgb(' + t.accent.map((v) => Math.round(v * 255)).join(',') + ')';
+      const col = 'rgb(' + t.accent.map((v) => Math.round(v * 255)).join(',') + ')';
+      if (active) {
+        drawPath();
+        ctx.strokeStyle = 'rgba(8, 12, 14, 0.82)';
+        ctx.lineWidth = 11;
+        ctx.stroke();
+        drawPath();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        for (const g of t.gates) {
+          ctx.beginPath();
+          ctx.arc(toX(g.x), toY(g.z), 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#fff4df';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = col;
+          ctx.stroke();
+        }
+      } else {
+        drawPath();
+        ctx.strokeStyle = 'rgba(8, 12, 14, 0.55)';
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+        drawPath();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.5;
         ctx.stroke();
       }
     }
@@ -9186,15 +9883,23 @@ kbd {
       const mx = toX(t.mapCenter[0]), my = toY(t.mapCenter[1]);
       const col = 'rgb(' + t.accent.map((v) => Math.round(v * 255)).join(',') + ')';
       const active = t === tr;
-      const rad = active ? 22 : 15;
+      if (!active) {
+        ctx.beginPath();
+        ctx.arc(mx, my, 4, 0, Math.PI * 2);
+        ctx.fillStyle = col;
+        ctx.strokeStyle = 'rgba(8,12,14,0.85)'; ctx.lineWidth = 1.6;
+        ctx.fill(); ctx.stroke();
+        continue;
+      }
+      const rad = 22;
       ctx.beginPath(); ctx.arc(mx, my, rad, 0, Math.PI * 2);
       ctx.fillStyle = active ? col : 'rgba(8, 13, 16, 0.86)';
       ctx.fill();
       ctx.lineWidth = active ? 4 : 2.5;
       ctx.strokeStyle = active ? '#fff4df' : col;
       ctx.stroke();
-      ctx.fillStyle = active ? '#0b1216' : col;
-      ctx.font = (active ? '800 24px' : '700 19px') + ' "Segoe UI", Arial, sans-serif';
+      ctx.fillStyle = '#0b1216';
+      ctx.font = '800 20px "Segoe UI", Arial, sans-serif';
       ctx.fillText(String(t.index + 1), mx, my + 1);
       if (active) {
         const name = t.name.toUpperCase();
@@ -9217,8 +9922,8 @@ kbd {
         ctx.fillText(name, lx, ly + 1);
       }
     }
-    // Map labels: village callout, river and bridges
-    {
+    // Map labels: village callout, river and bridges (only at close zoom)
+    if (W.WORLD <= 3000) {
       const vx = toX(W.VILLAGE.x), vy = toY(W.VILLAGE.z);
       const lx = M.clamp(vx + 44, 110, S - 110), ly = M.clamp(vy + 62, 40, S - 120);
       ctx.beginPath(); ctx.moveTo(vx, vy); ctx.lineTo(lx, ly - 15);
@@ -9257,12 +9962,14 @@ kbd {
       }
     }
     // Map key
+    const mapKeyText = '100 трасс · 1000 уровней · 100 × 100 км · 2 города · 4 посёлка';
+    ctx.font = '700 17px "Segoe UI", Arial, sans-serif';
+    const keyW = Math.min(S - 48, Math.ceil(ctx.measureText(mapKeyText).width) + 32);
     ctx.fillStyle = 'rgba(8, 13, 16, 0.82)';
-    roundedRect(ctx, 24, S - 80, 604, 50, 12); ctx.fill();
+    roundedRect(ctx, 24, S - 74, keyW, 46, 12); ctx.fill();
     ctx.fillStyle = '#f4e7d2';
-    ctx.font = '700 20px "Segoe UI", Arial, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('1–15 маршруты · 4 посёлка · река · дороги · мосты', 40, S - 54);
+    ctx.fillText(mapKeyText, 40, S - 44);
 
     // Player arrow
     const car = A.car;
@@ -9325,7 +10032,7 @@ kbd {
   if (R.worldmap) R.worldmap.addEventListener('pointerdown', (e) => { if (e.target === R.worldmap) A.closeWorldMap(); });
 })();
 </script>
-    <script>/* ХРЕБЕТ — уровни (100), магазин (15 машин + скины), выбор машины и ориентация */
+    <script>/* ХРЕБЕТ — уровни (1000), магазин (легковые и внедорожники + скины), выбор машины и ориентация */
 (function () {
   'use strict';
   const A = window.App;
@@ -9384,7 +10091,7 @@ kbd {
     setMoneyUI();
   };
 
-  // --- Level picker (100 levels over 15 maps) ---
+  // --- Level picker (1000 levels over 100 tracks) ---
   A.renderLevels = () => {
     if (!R.levelGrid) return;
     R.levelGrid.innerHTML = '';
@@ -9399,7 +10106,7 @@ kbd {
       b.setAttribute('role', 'listitem');
       b.setAttribute('aria-label', 'Уровень ' + lv.id + ', ' + lv.trackName + (locked ? ', закрыт' : ''));
       b.innerHTML =
-        '<span class="lv-num">' + String(lv.id).padStart(2, '0') + '</span>' +
+        '<span class="lv-num">' + String(lv.id).padStart(3, '0') + '</span>' +
         '<span class="lv-map">' + lv.trackName + (locked ? ' · 🔒' : '') + '</span>' +
         '<span class="lv-tier">' + lv.tierName + '</span>' +
         '<span class="lv-stars">' + '★'.repeat(stars) + '☆'.repeat(3 - stars) + '</span>';
@@ -9412,7 +10119,7 @@ kbd {
       R.levelGrid.appendChild(b);
     }
     if (R.levelsProgress) {
-      R.levelsProgress.textContent = 'Открыто ' + P.data.unlocked + ' из 100 · ★ ' + P.totalStars() + ' из 300 · ◈ ' + money();
+      R.levelsProgress.textContent = 'Открыто ' + P.data.unlocked + ' из ' + L.total + ' · ★ ' + P.totalStars() + ' из ' + (L.total * 3) + ' · ◈ ' + money();
     }
   };
   function selectLevel(id) {
@@ -9440,7 +10147,7 @@ kbd {
     A.updateMenuUI();
   };
 
-  // --- Shop: 15 vehicles and 8 skins ---
+  // --- Shop: 21 vehicles (offroad + passenger cars) and 8 skins ---
   function statBar(label, value, max) {
     const pct = Math.max(4, Math.min(100, Math.round((value / max) * 100)));
     return '<span class="shop-stat"><small>' + label + '</small><i><b style="width:' + pct + '%"></b></i></span>';
@@ -9927,27 +10634,64 @@ kbd {
     while (dy < -Math.PI) dy += TAU;
     A.camYaw += dy * (1 - Math.exp(-(car.air ? 2.6 : 4.9) * dt));
     const cfx = Math.sin(A.camYaw), cfz = Math.cos(A.camYaw);
+    const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
+    const gAt = W.groundAt || W.heightAt;
     const portW = R.canvas.clientWidth || window.innerWidth;
     const portH = R.canvas.clientHeight || window.innerHeight;
     const portrait = portW / Math.max(1, portH) < 0.8;
-    const dist = (9.1 + speedNorm * 1.9) * (portrait ? 1.27 : 1);
-    const height = (4.25 + speedNorm * 0.55) * (portrait ? 1.1 : 1);
-    let ex = car.x - cfx * dist;
-    let ey = car.y + height;
-    let ez = car.z - cfz * dist;
-    const minY = (W.groundAt || W.heightAt)(ex, ez) + 1.5;
-    if (ey < minY) ey = minY;
-    const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
-    const tx = car.x + fx * 4.2;
-    const ty = car.y + 1.85;
-    const tz = car.z + fz * 4.2;
-    const k = 1 - Math.exp(-(instant ? 30 : 7.5) * dt);
+    const mode = A.camMode || (A.settings && A.settings.camera) || 'chase';
+    let ex, ey, ez, tx, ty, tz, fovTarget = 56 + speedNorm * 9, kRate = 7.5;
+    if (mode === 'first' || mode === 'hood') {
+      // Attached cockpit / hood view: eye inside the cabin or just above the bonnet
+      const eyeF = mode === 'first' ? 0.12 : 1.12;
+      const eyeH = mode === 'first' ? 1.56 : 1.48;
+      const rx = Math.cos(car.yaw), rz = -Math.sin(car.yaw);
+      const side = mode === 'first' ? 0.26 : 0;
+      ex = car.x + fx * eyeF + rx * side;
+      ez = car.z + fz * eyeF + rz * side;
+      ey = car.y + eyeH;
+      const gAhead = gAt(car.x + fx * 10, car.z + fz * 10);
+      const slopeAhead = Math.max(-0.55, Math.min(0.55, (gAhead - car.y) / 10));
+      tx = car.x + fx * 14;
+      tz = car.z + fz * 14;
+      ty = ey + slopeAhead * 14 - (mode === 'first' ? 0.05 : 0.1);
+      fovTarget = (mode === 'first' ? 66 : 62) + speedNorm * 8;
+      kRate = 26;
+    } else if (mode === 'drone') {
+      const distD = 5.5;
+      ex = car.x - cfx * distD;
+      ez = car.z - cfz * distD;
+      ey = car.y + 23 + speedNorm * 4;
+      const minYd = gAt(ex, ez) + 3;
+      if (ey < minYd) ey = minYd;
+      tx = car.x + fx * 1.8;
+      ty = car.y + 0.8;
+      tz = car.z + fz * 1.8;
+      fovTarget = 54 + speedNorm * 5;
+      kRate = 5.5;
+    } else {
+      const close = mode === 'close';
+      const mult = close ? 0.68 : 1;
+      const dist = (9.1 + speedNorm * 1.9) * (portrait ? 1.27 : 1) * mult;
+      const height = (4.25 + speedNorm * 0.55) * (portrait ? 1.1 : 1) * (close ? 0.84 : 1);
+      ex = car.x - cfx * dist;
+      ey = car.y + height;
+      ez = car.z - cfz * dist;
+      const minY = gAt(ex, ez) + 1.5;
+      if (ey < minY) ey = minY;
+      tx = car.x + fx * (close ? 3.4 : 4.2);
+      ty = car.y + 1.85;
+      tz = car.z + fz * (close ? 3.4 : 4.2);
+      fovTarget = 56 + speedNorm * 9;
+      kRate = 7.5;
+    }
+    const k = 1 - Math.exp(-(instant ? 34 : kRate) * dt);
     A.camEye = [M.lerp(A.camEye[0], ex, k), M.lerp(A.camEye[1], ey, k), M.lerp(A.camEye[2], ez, k)];
     A.camTarget = [M.lerp(A.camTarget[0], tx, k), M.lerp(A.camTarget[1], ty, k), M.lerp(A.camTarget[2], tz, k)];
-    A.camFov += ((56 + speedNorm * 9) - A.camFov) * (1 - Math.exp(-4 * dt));
+    A.camFov += (fovTarget - A.camFov) * (1 - Math.exp(-4 * dt));
     A.shake *= Math.exp(-4.6 * dt);
     if (A.shake > 0.002) {
-      const s = A.shake;
+      const s = A.shake * ((mode === 'first' || mode === 'hood') ? 0.35 : 1);
       A.camTarget[0] += (Math.random() - 0.5) * s * 0.9;
       A.camTarget[1] += (Math.random() - 0.5) * s * 0.9;
     }
@@ -9959,7 +10703,8 @@ kbd {
     const def = A.carDef;
     // Screen-space steering: +1 steers left (car yaw increases, turning toward local +X,
     // which is the left side of the screen when the chase camera looks along +Z).
-    const steerTarget = (inp.left ? 1 : 0) - (inp.right ? 1 : 0);
+    let steerTarget = (inp.left ? 1 : 0) - (inp.right ? 1 : 0);
+    if (!inp.left && !inp.right && inp.tilt) steerTarget = M.clamp(inp.tilt, -1, 1);
     car.steer += (steerTarget - car.steer) * (1 - Math.exp(-9 * dt));
     car.throttle = inp.gas ? 1 : 0;
     const speedAbs = Math.abs(car.speed);
@@ -10002,14 +10747,12 @@ kbd {
     car.x += Math.sin(car.yaw) * car.speed * dt;
     car.z += Math.cos(car.yaw) * car.speed * dt;
 
-    // Soft world boundary
-    const maxR = W.WORLD - 12;
-    const rr = Math.hypot(car.x, car.z);
-    if (rr > maxR) {
-      const s = maxR / rr;
-      car.x *= s; car.z *= s;
-      car.speed *= 0.72;
-    }
+    // Soft square world boundary (100 x 100 km)
+    const edge = W.WORLD - 30;
+    if (car.x < -edge) { car.x = -edge; car.speed *= 0.7; }
+    else if (car.x > edge) { car.x = edge; car.speed *= 0.7; }
+    if (car.z < -edge) { car.z = -edge; car.speed *= 0.7; }
+    else if (car.z > edge) { car.z = edge; car.speed *= 0.7; }
 
     // Obstacles: streamed trees/boulders near the car + gate posts + village/bridge solid props
     const obsList = window.OChunks ? window.OChunks.nearObstacles(car.x, car.z) : W.obstacles;
@@ -10138,7 +10881,7 @@ kbd {
     }
     const best = levelBest;
     const target = lv ? lv.targetTime : 0;
-    if (R.finishEyebrow) R.finishEyebrow.textContent = lv ? ('УРОВЕНЬ ' + lv.id + ' ИЗ 100') : ('МАРШРУТ ' + (tr.index + 1) + ' ИЗ ' + W.tracks.length);
+    if (R.finishEyebrow) R.finishEyebrow.textContent = lv ? ('УРОВЕНЬ ' + lv.id + ' ИЗ ' + window.OLevels.total) : ('МАРШРУТ ' + (tr.index + 1) + ' ИЗ ' + W.tracks.length);
     R.finishTitle.innerHTML = (lv ? lv.trackName : tr.name).toUpperCase() + '<br>' + (tr.done || 'ПОКОРЁН');
     if (R.finishStars) {
       R.finishStars.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
@@ -10160,9 +10903,9 @@ kbd {
       sub = newBest ? 'Новый лучший круг! Все ' + tr.gateCount + ' ворот позади.' : 'Все ' + tr.gateCount + ' ворот позади. Есть куда прибавить!';
     }
     R.finishSub.textContent = sub;
-    const hasNext = lv ? lv.id < 100 : tr.index < W.tracks.length - 1;
+    const hasNext = lv ? lv.id < window.OLevels.total : tr.index < W.tracks.length - 1;
     R.nextBtn.classList.toggle('is-hidden', !hasNext);
-    if (R.nextBtn) R.nextBtn.textContent = lv && lv.id < 100 ? 'Уровень ' + (lv.id + 1) : 'Следующий маршрут';
+    if (R.nextBtn) R.nextBtn.textContent = lv && lv.id < window.OLevels.total ? 'Уровень ' + (lv.id + 1) : 'Следующий маршрут';
     R.finish.classList.remove('is-hidden');
     A.updateBestLabels();
     A.updateHudFrame();
@@ -10198,7 +10941,7 @@ kbd {
     A.updateHudFrame();
     A.drawMinimap(true);
     if (free) {
-      A.showToast('Свободный мир: 15 маршрутов и весь край 2,4 × 2,4 км');
+      A.showToast('Свободный мир: 100 трасс и 100 × 100 км');
       A.updateAudio(0, 0, true, true);
     }
   };
@@ -10246,12 +10989,13 @@ kbd {
   A.selectLevel = (n) => {
     if (A.state === 'playing' || A.state === 'countdown' || A.state === 'free') return false;
     if (!window.OLevels) return false;
-    const id = Math.max(1, Math.min(100, Math.round(Number(n) || 1)));
+    const id = Math.max(1, Math.min(window.OLevels ? window.OLevels.total : 1000, Math.round(Number(n) || 1)));
     if (window.OProfile && id > window.OProfile.data.unlocked) return false;
     A.currentLevel = id;
     A.level = window.OLevels.get(id);
     if (window.OProfile) { window.OProfile.data.selectedLevel = id; window.OProfile.save(); }
     const tr = W.setTrack(A.level.mapIndex);
+    if (O && O.uploadTrackGates) O.uploadTrackGates(tr);
     A.applyTrackReset(tr);
     A.updateMenuUI();
     return true;
@@ -10259,6 +11003,7 @@ kbd {
   A.selectTrack = (i) => {
     if (A.state === 'playing' || A.state === 'countdown' || A.state === 'free') return;
     const tr = W.setTrack(i);
+    if (O && O.uploadTrackGates) O.uploadTrackGates(tr);
     A.applyTrackReset(tr);
   };
   A.selectCar = (id) => {
@@ -10312,7 +11057,7 @@ kbd {
   R.againBtn.addEventListener('click', () => A.startGame());
   R.nextBtn.addEventListener('click', () => {
     const lv = A.level;
-    if (lv && lv.id < 100) {
+    if (lv && lv.id < window.OLevels.total) {
       const nextId = lv.id + 1;
       if (window.OProfile) window.OProfile.data.unlocked = Math.max(window.OProfile.data.unlocked, nextId);
       A.selectLevel(nextId);
@@ -10683,7 +11428,7 @@ kbd {
         }
       }
       for (const gt of gateTracks) {
-        if (!gt.near) continue;
+        if (!gt.near || !gt.tr.gateMesh) continue;
         gl.bindVertexArray(gt.tr.gateMesh.vao);
         gl.drawElements(gl.TRIANGLES, gt.tr.gateMesh.count, gl.UNSIGNED_INT, 0);
       }
@@ -10840,21 +11585,25 @@ kbd {
     }
     let gatesDrawn = 0;
     for (const gt of gateTracks) {
+      if (!gt.tr.gateMesh) continue;
       gl.bindVertexArray(gt.tr.gateMesh.vao);
       gl.drawElements(gl.TRIANGLES, gt.tr.gateMesh.count, gl.UNSIGNED_INT, 0);
       gatesDrawn++;
     }
     if (A.debug) { A.debug.gatesDrawn = gatesDrawn; A.debug.gatesTotal = W.tracks.length; }
-    mat4(P.object, 'uModel', bodyMat);
-    flt(P.object, 'uMud', A.mudOnCar || 0);
-    gl.bindVertexArray(carMesh.vao);
-    gl.drawElements(gl.TRIANGLES, carMesh.count, gl.UNSIGNED_INT, 0);
-    gl.bindVertexArray(O.wheelMesh.vao);
-    for (const m of wheelMats) {
-      mat4(P.object, 'uModel', m);
-      gl.drawElements(gl.TRIANGLES, O.wheelMesh.count, gl.UNSIGNED_INT, 0);
+    const interiorView = A.camMode === 'first' || A.camMode === 'hood';
+    if (!interiorView) {
+      mat4(P.object, 'uModel', bodyMat);
+      flt(P.object, 'uMud', A.mudOnCar || 0);
+      gl.bindVertexArray(carMesh.vao);
+      gl.drawElements(gl.TRIANGLES, carMesh.count, gl.UNSIGNED_INT, 0);
+      gl.bindVertexArray(O.wheelMesh.vao);
+      for (const m of wheelMats) {
+        mat4(P.object, 'uModel', m);
+        gl.drawElements(gl.TRIANGLES, O.wheelMesh.count, gl.UNSIGNED_INT, 0);
+      }
+      flt(P.object, 'uMud', 0);
     }
-    flt(P.object, 'uMud', 0);
 
     // River surface (transparent, animated ripples, foam along banks and sun glints)
     if (O.waterMesh && P.water) {
