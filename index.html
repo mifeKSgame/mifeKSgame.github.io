@@ -4427,5 +4427,44 @@ a.log-action:hover {
   window.requestAnimationFrame(frame);
 })();
 </script>
-  </body>
+  <canvas id="snow" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:30;display:block"></canvas>
+<script>
+(function(){
+  var c = document.getElementById("snow");
+  if (!c || !c.getContext) return;
+  var reduce = false;
+  try { reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch(e) {}
+  if (reduce) return;
+  var ctx = c.getContext("2d");
+  var W = 0, H = 0, flakes = [], raf = 0, running = true;
+  function size(){
+    W = window.innerWidth; H = window.innerHeight;
+    c.width = W; c.height = H; c.style.width = W + "px"; c.style.height = H + "px";
+  }
+  function make(){
+    var count = Math.max(18, Math.min(70, Math.floor(W / 24)));
+    flakes = [];
+    for (var i = 0; i < count; i++) {
+      flakes.push({ x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 2.4, vy: 0.35 + Math.random() * 1.1, vx: -0.25 + Math.random() * 0.5, a: 0.3 + Math.random() * 0.5, ph: Math.random() * 6.28, sp: 0.006 + Math.random() * 0.012 });
+    }
+  }
+  function tick(t){
+    if (!running) return;
+    ctx.clearRect(0, 0, W, H);
+    for (var i = 0; i < flakes.length; i++) {
+      var f = flakes[i];
+      f.y += f.vy; f.x += f.vx + Math.sin(t * f.sp + f.ph) * 0.55;
+      if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; }
+      if (f.x < -8) f.x = W + 8; else if (f.x > W + 8) f.x = -8;
+      ctx.beginPath(); ctx.fillStyle = "rgba(255,255,255," + f.a + ")"; ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill();
+      if (f.r > 2.2) { ctx.strokeStyle = "rgba(255,255,255," + (f.a * 0.7) + ")"; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(f.x - f.r * 1.6, f.y); ctx.lineTo(f.x + f.r * 1.6, f.y); ctx.moveTo(f.x, f.y - f.r * 1.6); ctx.lineTo(f.x, f.y + f.r * 1.6); ctx.stroke(); }
+    }
+    raf = requestAnimationFrame(tick);
+  }
+  size(); make(); raf = requestAnimationFrame(tick);
+  window.addEventListener("resize", function(){ size(); make(); });
+  document.addEventListener("visibilitychange", function(){ if (document.hidden) { running = false; cancelAnimationFrame(raf); } else if (!running) { running = true; raf = requestAnimationFrame(tick); } });
+})();
+</script>
+</body>
 </html>
