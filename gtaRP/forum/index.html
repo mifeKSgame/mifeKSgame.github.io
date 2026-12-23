@@ -120,6 +120,7 @@
             <li><strong>Пиши по теме чата.</strong> Общий чат — про «Свободный Город», плейс по РП, игры и помощь сообществу.</li>
             <li><strong>Модерация — администрация.</strong> Сообщество ведут администраторы <span class="f-inline-verified">mifeks</span> и <span class="f-inline-verified">grishanius</span>; их сообщения и сообщения редакторов отмечены галочкой.</li>
             <li><strong>Нарушения — бан.</strong> Модератор может удалить сообщение и ограничить доступ к чату без предупреждения.</li>
+            <li><strong>Фото — только безопасные.</strong> Фото в беседах проверяются вручную модератором: запрещены насилие, оскорбления, личные данные, интимный контент и спам. Запрещённый контент удаляется, за повторную отправку — блокировка.</li>
           </ol>
 
           <div class="f-rules-accept">
@@ -212,52 +213,35 @@
           <p class="f-label">04 / заявки</p>
           <h2 id="applications-title">Заявки администрации</h2>
         </div>
-        <p class="f-section-lead">Заполни форму — заявку рассмотрит модератор, редактор или администрация. Заявку можно отправить без регистрации.</p>
+        <p class="f-section-lead">Ответь на два вопроса — заявку рассмотрит модератор, редактор или администрация. Ник берётся из аккаунта, персональные данные указывать не нужно.</p>
         <form id="application-form" class="f-form-grid" novalidate>
-          <div class="f-form-grid f-form-grid-2">
-            <label class="f-field" for="app-contact-type">
-              <span>Способ связи</span>
-              <select id="app-contact-type" name="contactType" required>
-                <option value="">Выбери способ связи</option>
-                <option value="discord">Discord</option>
-                <option value="max">MAX</option>
-                <option value="vk">VK</option>
-              </select>
-            </label>
-            <label class="f-field" for="app-contact">
-              <span>Контакт</span>
-              <input id="app-contact" name="contact" type="text" maxlength="200" placeholder="Ник или телефон в выбранном мессенджере" autocomplete="off" required />
-            </label>
-            <label class="f-field" for="app-roblox">
-              <span>Ник в Roblox Studio</span>
-              <input id="app-roblox" name="robloxNick" type="text" maxlength="60" placeholder="Твой ник в Roblox Studio" autocomplete="off" required />
-            </label>
-            <label class="f-field" for="app-name">
-              <span>Имя</span>
-              <input id="app-name" name="name" type="text" maxlength="100" placeholder="Как к тебе обращаться" autocomplete="off" required />
-            </label>
-            <label class="f-field" for="app-age">
-              <span>Возраст</span>
-              <input id="app-age" name="age" type="number" min="13" max="100" step="1" placeholder="13+" required />
-            </label>
-          </div>
+          <p class="f-hint" id="application-privacy-hint">Не указывайте имя, возраст и контакты — их спросят после решения. Не указывайте здесь личные данные, если вам меньше 14 лет — контакт запросит администрация внутри форума</p>
           <label class="f-field" for="app-why">
             <span>Почему хочешь работать с нами?</span>
             <textarea id="app-why" name="why" rows="4" maxlength="2000" placeholder="Расскажи, чем хочешь помочь сообществу" required></textarea>
           </label>
           <label class="f-field" for="app-about">
-            <span>Расскажи о себе</span>
-            <textarea id="app-about" name="about" rows="4" maxlength="2000" placeholder="Опыт, интересы, чем увлекаешься" required></textarea>
+            <span>Расскажи о себе <em>(по желанию)</em></span>
+            <textarea id="app-about" name="about" rows="4" maxlength="2000" placeholder="Опыт, интересы, чем увлекаешься"></textarea>
           </label>
           <p class="f-error" id="app-error" role="alert" hidden></p>
           <div class="f-form-actions">
             <button type="submit" class="f-btn f-btn-lime" id="app-submit">Отправить заявку</button>
           </div>
         </form>
+        <div id="my-applications" class="f-manage-block" hidden>
+          <h3 class="f-subtitle">Мои заявки</h3>
+          <div id="my-applications-list" class="f-list" aria-live="polite"></div>
+        </div>
         <div id="app-manage" class="f-manage-block" hidden>
           <h3 class="f-subtitle">Заявки на рассмотрении</h3>
           <p class="f-hint">Кнопки «Принять» и «Отклонить» доступны модераторам, редакторам и администрации.</p>
           <div id="app-manage-list" class="f-list" aria-live="polite"></div>
+          <div id="photo-moderation" class="f-manage-block" hidden>
+            <h3 class="f-subtitle">Фото на проверке</h3>
+            <p class="f-hint">Фото в беседах проверяются вручную: запрещены насилие, оскорбления, личные данные, интимный контент и спам.</p>
+            <div id="photo-moderation-list" class="f-list" aria-live="polite"></div>
+          </div>
         </div>
       </section>
 
@@ -325,6 +309,7 @@
               <img id="group-photo-preview" alt="Фото к сообщению" />
               <button type="button" class="f-link-btn" id="group-photo-clear">Убрать фото</button>
             </div>
+            <p class="f-hint f-photo-warning" id="group-photo-warning" hidden>Фото перед показом проверяет модератор; запрещено: насилие, оскорбления, личные данные, интимный контент, спам</p>
             <div class="f-composer-row">
               <label class="f-sr-only" for="group-message-input">Сообщение в беседу</label>
               <textarea id="group-message-input" name="groupMessage" rows="2" maxlength="1000" placeholder="Написать в беседу…" autocomplete="off"></textarea>
