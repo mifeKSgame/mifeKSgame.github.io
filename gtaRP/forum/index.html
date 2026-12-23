@@ -7,7 +7,7 @@
     <title>Форум — mifeKSgame</title>
     <meta
       name="description"
-      content="Форум сообщества «Свободный Город»: правила, общий чат, реакции и ответы. Вход по нику, без почты и паролей."
+      content="Форум сообщества «Свободный Город»: правила, общий чат, реакции и ответы. Аккаунт с паролем и e-mail для восстановления."
     />
     <link
       rel="icon"
@@ -55,6 +55,7 @@
                 <path d="m7.6 12.1 2.9 2.9 5.9-6" fill="none" stroke="#0A0D14" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
             </span>
+            <button type="button" class="f-btn f-btn-ghost f-btn-sm f-user-action" id="change-password-btn">Сменить пароль</button>
             <button type="button" class="f-btn f-btn-ghost f-btn-sm" id="logout-btn">Выйти</button>
           </div>
 
@@ -69,7 +70,7 @@
         <h1>Форум</h1>
         <p class="f-lead">
           Правила сообщества и общий чат в одном месте. Читать можно всем, а писать,
-          отвечать и ставить реакции — после входа по нику.
+          отвечать и ставить реакции — после входа или регистрации.
         </p>
       </section>
 
@@ -157,33 +158,127 @@
     <div class="f-modal" id="login-modal" hidden>
       <div class="f-modal-card" role="dialog" aria-modal="true" aria-labelledby="login-title">
         <button type="button" class="f-modal-close" id="login-close" aria-label="Закрыть окно входа">×</button>
-        <p class="f-label">Вход на форум</p>
-        <h2 id="login-title">Как тебя будут звать?</h2>
-        <p class="f-modal-lead">Придумай ник — он сохранится в этом браузере. Почта и другие данные не нужны.</p>
+        <p class="f-label" id="login-label">Вход на форум</p>
+        <h2 id="login-title">Вход на форум</h2>
+        <p class="f-modal-lead" id="login-lead">Войди под своим ником и паролем — аккаунт защищает ник от чужих сообщений.</p>
+
+        <div class="f-auth-tabs" role="tablist" aria-label="Вход или регистрация">
+          <button type="button" class="f-tab-btn is-active" id="auth-tab-login" role="tab" aria-selected="true" aria-pressed="true">Вход</button>
+          <button type="button" class="f-tab-btn" id="auth-tab-register" role="tab" aria-selected="false" aria-pressed="false">Регистрация</button>
+        </div>
 
         <form id="login-form" novalidate>
           <label class="f-field" for="login-nick">
-            <span>Твой ник</span>
+            <span>Ник</span>
             <input
               id="login-nick"
               name="nick"
               type="text"
-              maxlength="20"
+              maxlength="24"
               placeholder="Например, Неон"
-              autocomplete="nickname"
+              autocomplete="username"
               spellcheck="false"
               required
             />
           </label>
-          <p class="f-field-hint" id="login-hint">2–20 символов: буквы, цифры, «_» и «-».</p>
+          <p class="f-field-hint" id="login-hint">2–24 символа: буквы, цифры, «_» и «-».</p>
+
+          <label class="f-field" for="login-password">
+            <span>Пароль</span>
+            <input
+              id="login-password"
+              name="password"
+              type="password"
+              maxlength="100"
+              placeholder="От 6 до 100 символов"
+              autocomplete="current-password"
+              required
+            />
+          </label>
+
+          <div id="register-fields" hidden>
+            <label class="f-field" for="login-email">
+              <span>E-mail <em>(необязательно, для восстановления)</em></span>
+              <input
+                id="login-email"
+                name="email"
+                type="email"
+                maxlength="120"
+                placeholder="you@example.com"
+                autocomplete="email"
+                spellcheck="false"
+              />
+            </label>
+            <label class="f-field" for="login-password2">
+              <span>Повторить пароль</span>
+              <input
+                id="login-password2"
+                name="password2"
+                type="password"
+                maxlength="100"
+                placeholder="Ещё раз пароль"
+                autocomplete="new-password"
+              />
+            </label>
+          </div>
+
           <p class="f-error f-login-error" id="login-error" role="alert" hidden></p>
-          <button type="submit" class="f-btn f-btn-lime f-btn-wide">Войти в чат</button>
+          <button type="submit" class="f-btn f-btn-lime f-btn-wide" id="login-submit">Войти</button>
         </form>
 
-        <p class="f-modal-note">
-          Редакторы сообщества <strong>mifeks</strong> и <strong>grishanius</strong> отмечены галочкой.
-          Их ники зарезервированы — если ник занят, выбери другой.
+        <button type="button" class="f-link-btn" id="forgot-open">Забыли пароль?</button>
+
+        <form id="forgot-form" hidden novalidate>
+          <p class="f-forgot-lead">Укажи ник — если у аккаунта есть почта, восстановление придёт на неё.</p>
+          <label class="f-field" for="forgot-nick">
+            <span>Ник</span>
+            <input
+              id="forgot-nick"
+              name="nick"
+              type="text"
+              maxlength="24"
+              placeholder="Твой ник"
+              autocomplete="username"
+              spellcheck="false"
+              required
+            />
+          </label>
+          <p class="f-error" id="forgot-error" role="alert" hidden></p>
+          <p class="f-success" id="forgot-success" role="status" hidden>Если такой ник есть и у него указана почта, восстановление придёт на неё</p>
+          <button type="submit" class="f-btn f-btn-lime f-btn-wide" id="forgot-submit">Восстановить</button>
+          <button type="button" class="f-link-btn f-back-btn" id="forgot-back">← Назад ко входу</button>
+        </form>
+
+        <p class="f-modal-note" id="login-note">
+          Ник защищён паролем. Редакторы сообщества <strong>mifeks</strong> и <strong>grishanius</strong> отмечены галочкой verified.
+          Восстановление по e-mail пока работает как заглушка.
         </p>
+      </div>
+    </div>
+
+    <div class="f-modal" id="password-modal" hidden>
+      <div class="f-modal-card" role="dialog" aria-modal="true" aria-labelledby="password-title">
+        <button type="button" class="f-modal-close" id="password-close" aria-label="Закрыть окно смены пароля">×</button>
+        <p class="f-label">Профиль</p>
+        <h2 id="password-title">Сменить пароль</h2>
+        <p class="f-modal-lead">Введи старый пароль и придумай новый — от 6 до 100 символов.</p>
+
+        <form id="password-form" novalidate>
+          <label class="f-field" for="old-password">
+            <span>Старый пароль</span>
+            <input id="old-password" name="oldPassword" type="password" maxlength="100" autocomplete="current-password" required />
+          </label>
+          <label class="f-field" for="new-password">
+            <span>Новый пароль</span>
+            <input id="new-password" name="newPassword" type="password" maxlength="100" placeholder="От 6 до 100 символов" autocomplete="new-password" required />
+          </label>
+          <label class="f-field" for="new-password2">
+            <span>Повторить новый пароль</span>
+            <input id="new-password2" name="newPassword2" type="password" maxlength="100" autocomplete="new-password" required />
+          </label>
+          <p class="f-error f-login-error" id="password-error" role="alert" hidden></p>
+          <button type="submit" class="f-btn f-btn-lime f-btn-wide" id="password-submit">Сменить пароль</button>
+        </form>
       </div>
     </div>
 
