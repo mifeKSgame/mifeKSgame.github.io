@@ -1400,7 +1400,7 @@ dom.editorLoginForm.addEventListener('submit', async e => {
     }
     const role = String(data.user.role || '').toLowerCase();
     if (EDITOR_ROLES.indexOf(role) < 0) {
-      setError(dom.editorError, 'У этого аккаунта нет прав редактора.');
+      setError(dom.editorError, 'Неверный ник или пароль');
       return;
     }
     const nick = String(data.user.nick || login);
