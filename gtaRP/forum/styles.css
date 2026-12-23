@@ -1254,3 +1254,118 @@ ul {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ===== Аккаунт: вход, регистрация, восстановление и смена пароля ===== */
+.f-auth-tabs {
+  display: flex;
+  gap: 5px;
+  margin-top: 16px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-3);
+}
+.f-tab-btn {
+  flex: 1;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.f-tab-btn:hover {
+  color: var(--text);
+}
+.f-tab-btn.is-active {
+  background: var(--lime);
+  color: var(--ink);
+}
+.f-field span em {
+  color: var(--muted);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 500;
+}
+.f-link-btn {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--lime);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+[data-theme="light"] .f-link-btn {
+  color: var(--lime-dark);
+}
+.f-link-btn:hover {
+  text-decoration: underline;
+}
+.f-success {
+  margin-top: 10px;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--lime) 45%, var(--line));
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--lime) 10%, transparent);
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.f-forgot-lead {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.f-back-btn {
+  margin-top: 10px;
+  color: var(--muted);
+}
+.f-user-action {
+  white-space: nowrap;
+}
+
+@media (max-width: 1180px) {
+  .f-user {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    border-radius: 18px;
+  }
+}
+@media (max-width: 920px) {
+  .f-header-actions .f-user {
+    margin-left: 0;
+    border-radius: 14px;
+    padding: 6px 8px;
+  }
+}
+@media (max-width: 640px) {
+  .f-header-actions .f-user {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .f-header-actions .f-user .f-user-name {
+    max-width: calc(100vw - 220px);
+  }
+  .f-modal-card {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+}
+@media (max-width: 380px) {
+  .f-header-actions .f-user {
+    gap: 6px;
+  }
+  .f-header-actions .f-user .f-btn-sm {
+    padding: 5px 8px;
+    font-size: 10.5px;
+  }
+}
