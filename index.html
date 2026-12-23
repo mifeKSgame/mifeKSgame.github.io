@@ -2762,6 +2762,59 @@ a.log-action:hover {
     font-size: 14px;
   }
 }
+
+/* ===== Кнопка «Форум» в шапке и hero ===== */
+.header-forum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 15px;
+  border: 1px solid var(--lime);
+  border-radius: 11px;
+  background: var(--lime);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 3px 3px 0 var(--coral);
+  transition:
+    transform 0.16s ease,
+    box-shadow 0.16s ease,
+    background 0.16s ease;
+}
+.header-forum:hover {
+  background: var(--lime-soft, var(--lime));
+  box-shadow: 5px 5px 0 var(--coral);
+  transform: translate(-2px, -2px);
+}
+.btn-forum {
+  border: 1px solid var(--lime);
+  background: var(--lime);
+  color: var(--ink);
+  box-shadow: 4px 4px 0 var(--coral);
+}
+.btn-forum:hover {
+  box-shadow: 6px 6px 0 var(--coral);
+}
+@media (max-width: 680px) {
+  .header-actions {
+    gap: 8px;
+  }
+  .header-forum {
+    padding: 8px 11px;
+    font-size: 13px;
+    box-shadow: 2px 2px 0 var(--coral);
+  }
+  .btn-forum {
+    width: 100%;
+  }
+}
+@media (max-width: 380px) {
+  .header-actions .icon-link {
+    display: none;
+  }
+}
 </style>
   </head>
   <body>
@@ -2779,9 +2832,11 @@ a.log-action:hover {
           <a href="#apps">Приложения</a>
           <a href="#arcade">Аркада</a>
           <a href="#projects">Проекты</a>
+          <a href="https://mifeksgame.github.io/forum/">Форум</a>
         </nav>
 
         <div class="header-actions">
+          <a class="header-forum" href="https://mifeksgame.github.io/forum/">Форум</a>
           <a class="header-play" href="offroad-3d.apk" download="offroad-3d.apk">Скачать APK <span aria-hidden="true">↓</span></a>
           <a class="icon-link" href="https://github.com/mifeKSgame" target="_blank" rel="noopener noreferrer" aria-label="Профиль mifeKSgame на GitHub" title="GitHub">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -2818,6 +2873,7 @@ a.log-action:hover {
               Скачать Хребет 3D
             </a>
             <a class="btn btn-ghost" href="#games">Все игры <span aria-hidden="true">↓</span></a>
+            <a class="btn btn-forum" href="https://mifeksgame.github.io/forum/">Форум <span aria-hidden="true">↗</span></a>
           </div>
 
           <dl class="hero-facts" aria-label="Коротко о каталоге">
