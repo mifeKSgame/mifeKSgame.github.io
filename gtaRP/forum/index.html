@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#070A10" />
+    <title>Форум — mifeKSgame</title>
+    <meta
+      name="description"
+      content="Форум сообщества «Свободный Город»: правила, общий чат, реакции и ответы. Вход по нику, без почты и паролей."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23C9F95A'/%3E%3Cpath d='M13 48V16h9l10 13 10-13h9v32h-9V30L32 44 22 30v18z' fill='%230A0D14'/%3E%3C/svg%3E"
+    />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem("forum_theme_v1");
+          if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+        } catch (e) {}
+        document.documentElement.classList.add("js");
+      })();
+    </script>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#chat">Перейти к общему чату</a>
+
+    <header class="f-header" id="top">
+      <div class="f-header-inner">
+        <a class="f-brand" href="https://mifeksgame.github.io/" aria-label="mifeKSgame — на главную">
+          <span class="f-brand-mark" aria-hidden="true">M</span>
+          <span class="f-brand-name">mifeKS<span>game</span> <em>/ форум</em></span>
+        </a>
+
+        <nav class="f-nav" aria-label="Навигация форума">
+          <a href="#rules">Правила</a>
+          <a href="#chat">Общий чат</a>
+          <a href="https://mifeksgame.github.io/">На сайт</a>
+        </nav>
+
+        <div class="f-header-actions">
+          <div class="f-theme" role="group" aria-label="Тема оформления">
+            <button type="button" data-theme-set="dark" aria-pressed="true">Тёмная</button>
+            <button type="button" data-theme-set="light" aria-pressed="false">Светлая</button>
+          </div>
+
+          <div class="f-user" id="user-chip" hidden>
+            <span class="f-user-avatar" id="user-avatar" aria-hidden="true">?</span>
+            <span class="f-user-name" id="user-name">Ник</span>
+            <span class="f-verified" id="user-verified" title="Редактор сообщества" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 2.2 14.6 4l3.1-.1.8 3 2.5 1.8-1.2 2.9 1.2 2.9-2.5 1.8-.8 3-3.1-.1L12 21.8 9.4 20l-3.1.1-.8-3-2.5-1.8L4.2 12 3 9.1l2.5-1.8.8-3 3.1.1L12 2.2Z" fill="#6FE7FF" />
+                <path d="m7.6 12.1 2.9 2.9 5.9-6" fill="none" stroke="#0A0D14" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+            <button type="button" class="f-btn f-btn-ghost f-btn-sm" id="logout-btn">Выйти</button>
+          </div>
+
+          <button type="button" class="f-btn f-btn-lime" id="login-open">Войти</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="f-main">
+      <section class="f-intro">
+        <p class="f-label">Сообщество «Свободный Город» · плейс по РП</p>
+        <h1>Форум</h1>
+        <p class="f-lead">
+          Правила сообщества и общий чат в одном месте. Читать можно всем, а писать,
+          отвечать и ставить реакции — после входа по нику.
+        </p>
+      </section>
+
+      <div class="f-grid">
+        <section class="f-card f-rules" id="rules" aria-labelledby="rules-title">
+          <div class="f-card-head">
+            <p class="f-label">01 / правила</p>
+            <h2 id="rules-title">Правила форума</h2>
+          </div>
+
+          <ol class="f-rules-list">
+            <li><strong>Уважай участников.</strong> Общайся спокойно, без оскорблений и перехода на личности.</li>
+            <li><strong>Без мата и грубостей.</strong> Нецензурная лексика запрещена, даже замаскированная символами или латиницей.</li>
+            <li><strong>Без спама и рекламы.</strong> Не флуди, не дублируй сообщения и не рекламируй сторонние сайты и сервисы.</li>
+            <li><strong>Не разглашай личные данные.</strong> Не публикуй свои и чужие адреса, телефоны, документы, пароли и скриншоты переписок.</li>
+            <li><strong>Только безопасный контент.</strong> Никаких угроз, призывов к насилию, вредных ссылок и незаконных материалов.</li>
+            <li><strong>Пиши по теме чата.</strong> Общий чат — про «Свободный Город», плейс по РП, игры и помощь сообществу.</li>
+            <li><strong>Модерация — редакторы.</strong> Сообщество ведут <span class="f-inline-verified">mifeks</span> и <span class="f-inline-verified">grishanius</span>; их сообщения отмечены галочкой.</li>
+            <li><strong>Нарушения — бан.</strong> Модератор может удалить сообщение и ограничить доступ к чату без предупреждения.</li>
+          </ol>
+
+          <div class="f-rules-accept">
+            <button type="button" id="rules-accept" class="f-btn f-btn-coral" aria-pressed="false">Согласен с правилами</button>
+            <p class="f-rules-status" id="rules-status">Отметь, что прочитал правила.</p>
+          </div>
+        </section>
+
+        <section class="f-card f-chat" id="chat" aria-labelledby="chat-title">
+          <div class="f-chat-head">
+            <div>
+              <p class="f-label">02 / чат</p>
+              <h2 id="chat-title">Общий чат</h2>
+            </div>
+            <div class="f-online" title="Условный счётчик участников онлайн">
+              <i aria-hidden="true"></i>
+              <span>Онлайн: <b id="online-count">14</b></span>
+            </div>
+          </div>
+
+          <div class="f-notice" id="api-notice" hidden role="status"></div>
+
+          <div class="f-messages" id="messages" aria-live="polite" aria-label="Сообщения общего чата"></div>
+
+          <div class="f-composer">
+            <div class="f-reply-preview" id="reply-preview" hidden>
+              <div class="f-reply-text">
+                <span class="f-reply-label">Ответ для <b id="reply-nick"></b></span>
+                <span class="f-reply-quote" id="reply-quote"></span>
+              </div>
+              <button type="button" class="f-icon-btn" id="reply-cancel" aria-label="Отменить ответ" title="Отменить ответ">×</button>
+            </div>
+
+            <div class="f-composer-row">
+              <label class="f-sr-only" for="message-input">Сообщение в общий чат</label>
+              <textarea
+                id="message-input"
+                name="message"
+                rows="2"
+                maxlength="1000"
+                placeholder="Написать в общий чат…"
+                autocomplete="off"
+              ></textarea>
+              <button type="button" class="f-btn f-btn-lime f-send-btn" id="send-btn">Отправить</button>
+            </div>
+
+            <div class="f-composer-foot">
+              <span class="f-counter" id="char-counter">0 / 1000</span>
+              <span class="f-error" id="send-error" role="alert" hidden></span>
+              <span class="f-login-hint" id="composer-hint">Войди, чтобы писать в чат</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="f-footer">
+      <p>mifeKSgame · форум сообщества «Свободный Город»</p>
+      <p class="f-footer-links">
+        <a href="https://mifeksgame.github.io/">Главная</a>
+        <span aria-hidden="true">·</span>
+        <a href="#top" id="back-top">Наверх ↑</a>
+      </p>
+    </footer>
+
+    <div class="f-modal" id="login-modal" hidden>
+      <div class="f-modal-card" role="dialog" aria-modal="true" aria-labelledby="login-title">
+        <button type="button" class="f-modal-close" id="login-close" aria-label="Закрыть окно входа">×</button>
+        <p class="f-label">Вход на форум</p>
+        <h2 id="login-title">Как тебя будут звать?</h2>
+        <p class="f-modal-lead">Придумай ник — он сохранится в этом браузере. Почта и другие данные не нужны.</p>
+
+        <form id="login-form" novalidate>
+          <label class="f-field" for="login-nick">
+            <span>Твой ник</span>
+            <input
+              id="login-nick"
+              name="nick"
+              type="text"
+              maxlength="20"
+              placeholder="Например, Неон"
+              autocomplete="nickname"
+              spellcheck="false"
+              required
+            />
+          </label>
+          <p class="f-field-hint" id="login-hint">2–20 символов: буквы, цифры, «_» и «-».</p>
+          <p class="f-error f-login-error" id="login-error" role="alert" hidden></p>
+          <button type="submit" class="f-btn f-btn-lime f-btn-wide">Войти в чат</button>
+        </form>
+
+        <p class="f-modal-note">
+          Редакторы сообщества <strong>mifeks</strong> и <strong>grishanius</strong> отмечены галочкой.
+          Их ники зарезервированы — если ник занят, выбери другой.
+        </p>
+      </div>
+    </div>
+
+    <div class="f-toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+    <script src="filter.js"></script>
+    <script src="api.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
