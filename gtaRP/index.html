@@ -566,7 +566,7 @@ body{background:
   <div class="footer-brand">Свободный Город</div>
   <p>Плейс по РП · свободная РП-игра без сюжета · проект в разработке · 2026</p>
   <p>Аккаунты, посты, комментарии, реакции и настройки сообщества.</p>
-  <button type="button" class="editor-link" id="editor-login-link">Войти как редактор</button>
+  <button type="button" class="editor-link" id="editor-login-link">Вход для команды</button>
 </footer>
 
 <div class="modal" id="auth-modal" hidden role="dialog" aria-modal="true" aria-labelledby="auth-title">
@@ -595,7 +595,7 @@ body{background:
       </label>
       <label>Пароль
         <input type="password" id="reg-pass" maxlength="100" autocomplete="new-password" placeholder="Минимум 6 символов" required>
-        <span class="field-hint">Пароль хранится в браузере только как солёный SHA-256 хеш</span>
+        <span class="field-hint">Пароль хранится в виде хеша и проверяется на сервере</span>
       </label>
       <p class="form-error" id="reg-error" role="alert" hidden></p>
       <button type="submit" class="btn btn-primary btn-wide">Зарегистрироваться</button>
@@ -618,9 +618,9 @@ body{background:
         <input type="password" id="editor-pass" maxlength="100" autocomplete="current-password" placeholder="Пароль редактора" required>
       </label>
       <p class="form-error" id="editor-error" role="alert" hidden></p>
-      <button type="submit" class="btn btn-primary btn-wide">Войти как редактор</button>
+      <button type="submit" class="btn btn-primary btn-wide">Войти</button>
     </form>
-    <p class="modal-note">Пароли редакторов не хранятся в открытом виде: в коде страницы только солёные SHA-256 хеши.</p>
+    <p class="modal-note">Вход проверяется на сервере.</p>
   </div>
 </div>
 
@@ -656,11 +656,10 @@ body{background:
 <script>
 'use strict';
 /* ===== Свободный Город — данные, хеширование, хранилище ===== */
-const EDITOR_CONFIG = {
-  mifeks: { salt: '1ba899fafae6068bf5353a5e07885790', hash: '3ee38d460f3843678253757da46d1a9fae99419d9abb18ab24d3138af3bdba14' },
-  grishanius: { salt: '68c8e32dd41f830e96aed3b88ddb69d2', hash: '720d1802b2013e8c1d3275010d55ec8287831cccfc061bccaa2b4fcde1e24048' }
-};
-const KEYS = { users: 'rp_users_v1', posts: 'rp_posts_v1', session: 'rp_session_v1', theme: 'rp_theme_v1', music: 'rp_music_v1' };
+const API_BASE = 'https://d5df6i2mc792jf0nmp1t.c9rejyzt.apigw.yandexcloud.net';
+const EDITOR_ROLES = ['editor', 'moderator', 'admin', 'techadmin'];
+const EDITOR_NICKS = ['mifeks', 'grishanius'];
+const KEYS = { users: 'rp_users_v1', posts: 'rp_posts_v1', session: 'rp_session_v1', theme: 'rp_theme_v1', music: 'rp_music_v1', editorToken: 'rp_editor_token_v1', editorNick: 'rp_editor_nick_v1', editorRole: 'rp_editor_role_v1' };
 const REACTIONS = ['🔥', '🚗', '🌴', '😍', '🌆', '👍'];
 const NICK_RE = /^[A-Za-zА-Яа-яЁё0-9_-]{2,20}$/;
 const MAX_POST = 2000;
@@ -987,8 +986,8 @@ function normalizeReactions(obj) {
 function normalizeIds(arr) { return Array.isArray(arr) ? arr.filter(x => typeof x === 'string') : []; }
 function safeImage(src) { return typeof src === 'string' && /^data:image\/[a-z0-9.+-]+[;,]/.test(src) ? src : null; }
 function normalizeAuthor(a) {
-  if (a && a.type === 'editor' && typeof a.login === 'string' && EDITOR_CONFIG[a.login.toLowerCase()]) {
-    return { type: 'editor', login: a.login.toLowerCase() };
+  if (a && a.type === 'editor' && typeof a.login === 'string' && a.login.trim()) {
+    return { type: 'editor', login: a.login.trim().toLowerCase() };
   }
   if (a && a.type === 'user' && typeof a.nick === 'string' && a.nick.trim()) return { type: 'user', nick: a.nick };
   return { type: 'user', nick: 'Гость' };
@@ -1058,29 +1057,52 @@ let users = Array.isArray(rawUsers) ? rawUsers.filter(u => u && typeof u.nick ==
 let rawPosts = loadJSON(KEYS.posts, null);
 let posts = Array.isArray(rawPosts) ? rawPosts.map(normalizePost).filter(Boolean) : makeSeedPosts();
 if (!Array.isArray(rawPosts)) saveJSON(KEYS.posts, posts);
+let editorAuth = null;
+(function loadEditorAuth() {
+  try {
+    const token = localStorage.getItem(KEYS.editorToken) || '';
+    const nick = localStorage.getItem(KEYS.editorNick) || '';
+    const role = String(localStorage.getItem(KEYS.editorRole) || '').toLowerCase();
+    if (token && nick && EDITOR_ROLES.indexOf(role) >= 0) editorAuth = { token: token, nick: nick, role: role };
+  } catch (e) { editorAuth = null; }
+})();
 let session = loadJSON(KEYS.session, null);
-if (session && session.role === 'user') {
+if (editorAuth) {
+  session = { role: 'editor', login: editorAuth.nick, editorRole: editorAuth.role };
+} else if (session && session.role === 'user') {
   const found = users.find(u => u.nick.toLowerCase() === String(session.nick || '').toLowerCase());
   session = found ? { role: 'user', nick: found.nick } : null;
-} else if (session && session.role === 'editor') {
-  session = EDITOR_CONFIG[session.login] ? { role: 'editor', login: session.login } : null;
 } else session = null;
 if (!session) removeStored(KEYS.session);
-
-function isEditorSession() { return !!(session && session.role === 'editor' && EDITOR_CONFIG[session.login]); }
+function clearEditorAuth() {
+  editorAuth = null;
+  try {
+    localStorage.removeItem(KEYS.editorToken);
+    localStorage.removeItem(KEYS.editorNick);
+    localStorage.removeItem(KEYS.editorRole);
+  } catch (e) {}
+}
+function saveEditorAuth(token, nick, role) {
+  editorAuth = { token: token, nick: nick, role: role };
+  try {
+    localStorage.setItem(KEYS.editorToken, token);
+    localStorage.setItem(KEYS.editorNick, nick);
+    localStorage.setItem(KEYS.editorRole, role);
+  } catch (e) {}
+}
+function isEditorSession() { return !!(editorAuth && editorAuth.token && editorAuth.nick && EDITOR_ROLES.indexOf(editorAuth.role) >= 0); }
 function currentActor() {
-  if (!session) return null;
-  if (isEditorSession()) return { id: 'editor:' + session.login, type: 'editor', name: session.login, role: 'editor' };
-  if (session.role === 'user') return { id: 'user:' + session.nick.toLowerCase(), type: 'user', name: session.nick, role: 'user' };
+  if (isEditorSession()) return { id: 'editor:' + editorAuth.nick.toLowerCase(), type: 'editor', name: editorAuth.nick, role: editorAuth.role };
+  if (session && session.role === 'user') return { id: 'user:' + session.nick.toLowerCase(), type: 'user', name: session.nick, role: 'user' };
   return null;
 }
 function authorFromSession() {
-  if (isEditorSession()) return { type: 'editor', login: session.login };
+  if (isEditorSession()) return { type: 'editor', login: editorAuth.nick.toLowerCase() };
   if (session && session.role === 'user') return { type: 'user', nick: session.nick };
   return null;
 }
 function authorName(a) { return a && a.type === 'editor' ? a.login : (a && a.nick) || 'Гость'; }
-function isReservedNick(nick) { return Object.prototype.hasOwnProperty.call(EDITOR_CONFIG, String(nick || '').trim().toLowerCase()); }
+function isReservedNick(nick) { return EDITOR_NICKS.indexOf(String(nick || '').trim().toLowerCase()) >= 0; }
 function validateNick(nick) {
   if (!nick) return 'Введи ник.';
   if (nick.length < 2 || nick.length > 20) return 'Ник должен быть от 2 до 20 символов.';
@@ -1299,7 +1321,7 @@ dom.loginForm.addEventListener('submit', async e => {
   if (!rawNick) { setError(dom.loginError, 'Введи ник.'); dom.loginNick.focus(); return; }
   if (!pass) { setError(dom.loginError, 'Введи пароль.'); dom.loginPass.focus(); return; }
   if (isReservedNick(rawNick) && !users.some(u => u.nick.toLowerCase() === rawNick.toLowerCase())) {
-    setError(dom.loginError, 'Это логин редактора. Войди через «Войти как редактор».');
+    setError(dom.loginError, 'Это логин редактора. Войди через «Вход для команды».');
     return;
   }
   const user = users.find(u => u.nick.toLowerCase() === rawNick.toLowerCase());
@@ -1356,30 +1378,69 @@ dom.editorLoginForm.addEventListener('submit', async e => {
   e.preventDefault();
   setError(dom.editorError, '');
   if (authBusy) return;
-  const login = dom.editorLogin.value.trim().toLowerCase();
+  const login = dom.editorLogin.value.trim();
   const pass = dom.editorPass.value;
-  if (!login) { setError(dom.editorError, 'Введи логин редактора.'); dom.editorLogin.focus(); return; }
-  if (!pass) { setError(dom.editorError, 'Введи пароль редактора.'); dom.editorPass.focus(); return; }
-  const cfg = EDITOR_CONFIG[login];
-  if (!cfg) { setError(dom.editorError, 'Неизвестный логин редактора. Доступны только mifeks и grishanius.'); return; }
+  if (!login) { setError(dom.editorError, 'Введи логин.'); dom.editorLogin.focus(); return; }
+  if (!pass) { setError(dom.editorError, 'Введи пароль.'); dom.editorPass.focus(); return; }
   authBusy = true;
+  dom.editorSubmit = dom.editorSubmit || null;
   try {
-    const hash = await hashPassword(cfg.salt, pass);
-    if (!safeEqual(hash, cfg.hash)) {
-      setError(dom.editorError, 'Неверный пароль редактора.');
+    const res = await fetch(API_BASE + '/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nick: login, password: pass })
+    });
+    let data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (!res.ok || !data || !data.token || !data.user) {
+      setError(dom.editorError, 'Неверный ник или пароль');
       dom.editorPass.value = '';
       dom.editorPass.focus();
       return;
     }
+    const role = String(data.user.role || '').toLowerCase();
+    if (EDITOR_ROLES.indexOf(role) < 0) {
+      setError(dom.editorError, 'У этого аккаунта нет прав редактора.');
+      return;
+    }
+    const nick = String(data.user.nick || login);
     dom.editorPass.value = '';
     dom.editorLogin.value = '';
     closeModal(dom.editorModal);
-    applySession({ role: 'editor', login });
-    showToast('Редактор ' + login + ' вошёл.');
+    saveEditorAuth(data.token, nick, role);
+    applySession({ role: 'editor', login: nick, editorRole: role });
+    showToast('Редактор ' + nick + ' вошёл.');
+  } catch (err) {
+    setError(dom.editorError, 'Не удалось связаться с сервером. Попробуй ещё раз.');
   } finally { authBusy = false; }
 });
+async function verifyEditorSession() {
+  if (!editorAuth) return;
+  try {
+    const res = await fetch(API_BASE + '/auth/me', { headers: { 'Authorization': 'Bearer ' + editorAuth.token } });
+    if (res.status === 401) {
+      clearEditorAuth();
+      if (session && session.role === 'editor') applySession(null);
+      return;
+    }
+    if (!res.ok) return;
+    const data = await res.json();
+    const user = data && data.user ? data.user : data;
+    const role = String((user && user.role) || '').toLowerCase();
+    if (EDITOR_ROLES.indexOf(role) < 0) {
+      clearEditorAuth();
+      if (session && session.role === 'editor') applySession(null);
+      return;
+    }
+    if (role !== editorAuth.role) {
+      saveEditorAuth(editorAuth.token, editorAuth.nick, role);
+      if (session && session.role === 'editor') applySession({ role: 'editor', login: editorAuth.nick, editorRole: role });
+    }
+  } catch (e) {}
+}
 function logout() {
-  if (!session) return;
+  if (!session && !editorAuth) return;
+  clearEditorAuth();
   applySession(null);
   closeAllModals();
   showToast('Вы вышли из аккаунта.');
@@ -1810,7 +1871,7 @@ dom.musicBtn.addEventListener('click', () => {
 dom.authOpen.addEventListener('click', () => openAuthModal('login'));
 dom.logoutBtn.addEventListener('click', logout);
 dom.editorLink.addEventListener('click', () => {
-  if (isEditorSession()) { showToast('Вы уже вошли как редактор ' + session.login + '.'); return; }
+  if (isEditorSession()) { showToast('Вы уже вошли как ' + session.login + '.'); return; }
   setError(dom.editorError, '');
   dom.editorLogin.value = '';
   dom.editorPass.value = '';
@@ -1869,6 +1930,7 @@ document.documentElement.setAttribute('data-filter-variants', String(BAD_VARIANT
 renderAuthState();
 renderPosts();
 restoreMusicState();
+verifyEditorSession();
 
 </script>
 </body>
