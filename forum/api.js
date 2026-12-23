@@ -25,7 +25,7 @@
  *   Ошибка: не-2xx со статусом и JSON { "error": "Текст ошибки" }.
  *   Сервер сам проверяет длину/фильтр/права на удаление и роль редактора (mifeks, grishanius).
  */
-const API_BASE = '';
+const API_BASE = 'https://d5df6i2mc792jf0nmp1t.c9rejyzt.apigw.yandexcloud.net';
 window.FORUM_API_BASE = API_BASE;
 
 const ForumApi = (function () {
