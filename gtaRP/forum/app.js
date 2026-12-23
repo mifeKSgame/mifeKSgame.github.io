@@ -68,23 +68,40 @@
   function removeRaw(key) {
     try { window.localStorage.removeItem(key); } catch (e) {}
   }
+  const ROLE_LABELS = {
+    techadmin: 'Тех. админ',
+    admin: 'Админ',
+    editor: 'Редактор',
+    moderator: 'Модератор',
+    writer: 'Писатель',
+    user: 'Пользователь'
+  };
   function roleNorm(role, nick) {
-    if (ForumApi.isAdminNick(nick) || role === 'admin') return 'admin';
-    if (role === 'editor' || ForumApi.isEditorNick(nick)) return 'editor';
-    return 'user';
+    return ForumApi.roleFor(nick, role);
   }
   function roleLabel(role) {
-    if (role === 'admin') return 'Админ';
-    if (role === 'editor') return 'Редактор';
-    return 'Пользователь';
+    return ROLE_LABELS[role] || ROLE_LABELS.user;
   }
-  function isAdminUser(user) { return !!(user && roleNorm(user.role, user.nick) === 'admin'); }
+  function userRole(user) {
+    return user ? roleNorm(user.role, user.nick) : 'user';
+  }
+  function isTechAdminUser(user) { return userRole(user) === 'techadmin'; }
+  function isAdminUser(user) {
+    const role = userRole(user);
+    return role === 'techadmin' || role === 'admin';
+  }
+  function canModerateUser(user) { return !!user && ForumApi.canModerateRole(userRole(user)); }
+  function canCreateBranchUser(user) { return !!user && ForumApi.canCreateBranchRole(userRole(user)); }
+  function canDeleteBranchUser(user) { return !!user && ForumApi.canDeleteBranchRole(userRole(user)); }
   function isEditorUser(user) {
-    return !!(user && (roleNorm(user.role, user.nick) === 'admin' || roleNorm(user.role, user.nick) === 'editor'));
+    return !!(user && ['techadmin', 'admin', 'editor', 'moderator'].indexOf(userRole(user)) >= 0);
+  }
+  function isVerifiedRole(role) {
+    return ['techadmin', 'admin', 'editor'].indexOf(role) >= 0;
   }
   function isEditorMessage(msg) {
-    return !!(msg && (msg.role === 'admin' || msg.role === 'editor' ||
-      ForumApi.isAdminNick(msg.nick) || ForumApi.isEditorNick(msg.nick)));
+    return !!(msg && (['techadmin', 'admin', 'editor'].indexOf(msg.role) >= 0 ||
+      ForumApi.isAdminNick(msg.nick)));
   }
   function normalizeAuthUser(user) {
     if (!user || !user.nick) return null;
@@ -107,7 +124,7 @@
     return first.toUpperCase();
   }
   function verifiedSvg(role) {
-    const label = role === 'admin' ? 'Администратор сообщества' : 'Редактор сообщества';
+    const label = roleLabel(role) + ' · проверенный участник';
     return '<span class="f-verified verified" data-verified="true" title="' + label + '" aria-label="' + label + '">' + VERIFIED_PATH + '</span>';
   }
 
@@ -143,19 +160,16 @@
   /* ===== Сессия и аккаунт ===== */
   function updateAdminVisibility() {
     const admin = !!(currentUser && isAdminUser(currentUser));
-    document.querySelectorAll('[data-admin-only]').forEach(function (el) {
-      if (el.id === 'admin-panel') {
-        el.hidden = !admin;
-      } else {
-        el.hidden = !admin;
-      }
-    });
-    if (!admin) {
+    document.querySelectorAll('[data-admin-only]').forEach(function (el) { el.hidden = !admin; });
+    if (admin) {
+      loadAdminPanel();
+    } else {
       adminUsersCache = [];
       adminAppsCache = [];
       renderAdminUsers();
       renderAdminApplications();
     }
+    updateApplicationManageVisibility();
   }
   function updateUserUI() {
     const logged = !!currentUser;
@@ -164,13 +178,14 @@
     if (logged) {
       ui.userName.textContent = currentUser.nick;
       ui.userAvatar.textContent = initialOf(currentUser.nick);
-      ui.userRole.textContent = roleLabel(currentUser.role);
-      ui.userRole.dataset.role = currentUser.role;
+      const role = userRole(currentUser);
+      currentUser.role = role;
+      ui.userRole.textContent = roleLabel(role);
+      ui.userRole.dataset.role = role;
       ui.userRole.hidden = false;
-      ui.userVerified.hidden = !isEditorUser(currentUser);
-      ui.userVerified.title = isAdminUser(currentUser) ? 'Администратор сообщества' : 'Редактор сообщества';
-      ui.userName.title = currentUser.role === 'admin' ? 'Администратор форума' :
-        (currentUser.role === 'editor' ? 'Редактор форума' : 'Твой ник на форуме');
+      ui.userVerified.hidden = !isVerifiedRole(role);
+      ui.userVerified.title = roleLabel(role) + ' · проверенный участник';
+      ui.userName.title = roleLabel(role) + ' на форуме';
     } else {
       ui.userName.textContent = '';
       ui.userAvatar.textContent = '?';
@@ -178,9 +193,8 @@
       ui.userRole.hidden = true;
       ui.userVerified.hidden = true;
     }
-    ui.appNick.value = logged ? currentUser.nick : '';
     ui.composerHint.hidden = logged;
-    ui.branchHint.hidden = logged;
+    ui.branchHint.hidden = logged && canCreateBranchUser(currentUser);
     ui.friendsHint.hidden = logged;
     ui.groupsHint.hidden = logged;
     ui.input.placeholder = logged ? branchPlaceholder() : 'Войди, чтобы написать сообщение…';
@@ -221,16 +235,18 @@
     closePasswordModal();
     activeGroupId = '';
     groupMessages = [];
-    groupDraftPhoto = '';
+    groupMessagesSig = '';
     groups = [];
     friends = [];
-    friendRequests = { incoming: [], outgoing: [] };
     searchResults = [];
     friendsLoaded = false;
+    applicationsLoaded = false;
     adminUsersCache = [];
     adminAppsCache = [];
+    clearGroupDraftPhoto();
     updateUserUI();
     renderMessages();
+    renderFriends();
     renderFriendSearch();
     renderGroups();
     renderGroupChat();
@@ -279,7 +295,7 @@
       loadGroups();
       if (isAdminUser(currentUser)) loadAdminPanel();
       if (isEditorUser(currentUser)) {
-        showToast((isAdminUser(currentUser) ? 'Администратор ' : 'Редактор ') + currentUser.nick + ' на связи — галочка активна.');
+        showToast(roleLabel(user.role) + ' ' + currentUser.nick + ' на связи — галочка активна.');
       }
     } catch (err) {
       if (err && err.status === 401) {
@@ -562,14 +578,14 @@
     } catch (err) {
       showNotice((err && err.message) || 'Не удалось загрузить ветки. Попробуй обновить страницу позже.');
       if (!branches.length) {
-        list = [{ id: 'general', name: 'Общий чат', createdBy: 'system', createdAt: '' }];
+        list = [{ id: 'general', name: 'Общий чат', description: 'Общий чат форума', createdBy: 'system', createdAt: '' }];
       } else {
         list = branches;
       }
     }
-    branches = Array.isArray(list) && list.length ? list : [{ id: 'general', name: 'Общий чат', createdBy: 'system', createdAt: '' }];
+    branches = Array.isArray(list) && list.length ? list : [{ id: 'general', name: 'Общий чат', description: 'Общий чат форума', createdBy: 'system', createdAt: '' }];
     if (!branches.some(function (b) { return b.id === 'general'; })) {
-      branches.unshift({ id: 'general', name: 'Общий чат', createdBy: 'system', createdAt: '' });
+      branches.unshift({ id: 'general', name: 'Общий чат', description: 'Общий чат форума', createdBy: 'system', createdAt: '' });
     }
     let wanted = preferredId || currentBranch || readRaw(KEYS.branch) || 'general';
     if (!branches.some(function (b) { return b.id === wanted; })) wanted = 'general';
@@ -589,21 +605,26 @@
   }
   function renderBranches() {
     if (!ui.branchList) return;
-    const admin = !!(currentUser && isAdminUser(currentUser));
+    const canDelete = canDeleteBranchUser(currentUser);
+    const canCreate = canCreateBranchUser(currentUser);
+    if (ui.branchForm) ui.branchForm.hidden = !canCreate;
+    if (ui.branchHint) ui.branchHint.hidden = !currentUser || canCreate;
     if (!branches.length) {
       ui.branchList.innerHTML = '<div class="f-empty f-empty-sm"><span>Веток пока нет.</span></div>';
       return;
     }
     ui.branchList.innerHTML = branches.map(function (b) {
       const active = b.id === currentBranch;
-      const del = admin && b.id !== 'general'
+      const del = canDelete && b.id !== 'general'
         ? '<button type="button" class="f-branch-del" data-action="delete-branch" data-id="' + esc(b.id) + '" title="Удалить ветку" aria-label="Удалить ветку ' + esc(b.name) + '">Удалить</button>'
         : '';
+      const desc = b.description ? '<span class="f-branch-desc">' + esc(b.description) + '</span>' : '';
       return (
         '<div class="f-branch-item' + (active ? ' is-active' : '') + '" role="listitem">' +
           '<button type="button" class="f-branch-btn" data-action="select-branch" data-id="' + esc(b.id) + '" aria-pressed="' + (active ? 'true' : 'false') + '">' +
             '<span class="f-branch-name">' + esc(b.name) + '</span>' +
             (b.id === 'general' ? '<span class="f-branch-tag">общий</span>' : '') +
+            desc +
           '</button>' + del +
         '</div>'
       );
@@ -629,17 +650,21 @@
     if (e) e.preventDefault();
     setError(ui.branchError, '');
     if (!requireLogin('Войди, чтобы создать ветку.')) return;
+    if (!canCreateBranchUser(currentUser)) { setError(ui.branchError, 'Создавать ветки могут писатели, редакторы и администрация.'); return; }
     const name = ui.branchName.value.trim();
+    const description = ui.branchDescription ? ui.branchDescription.value.trim() : '';
     if (!name) { setError(ui.branchError, 'Название ветки не может быть пустым.'); ui.branchName.focus(); return; }
     if (name.length > 60) { setError(ui.branchError, 'Название ветки слишком длинное — максимум 60 символов.'); ui.branchName.focus(); return; }
-    if (window.__RP_FILTER && window.__RP_FILTER.isBadText(name)) {
-      setError(ui.branchError, 'Название содержит недопустимые слова.'); ui.branchName.focus(); return;
+    if (description.length > 500) { setError(ui.branchError, 'Описание ветки слишком длинное — максимум 500 символов.'); ui.branchDescription.focus(); return; }
+    if (window.__RP_FILTER && (window.__RP_FILTER.isBadText(name) || window.__RP_FILTER.isBadText(description))) {
+      setError(ui.branchError, 'Название или описание содержит недопустимые слова.'); return;
     }
     ui.branchSubmit.disabled = true;
     ui.branchSubmit.textContent = 'Создаю…';
     try {
-      const branch = await ForumApi.createBranch({ name: name });
+      const branch = await ForumApi.createBranch({ name: name, description: description });
       ui.branchName.value = '';
+      if (ui.branchDescription) ui.branchDescription.value = '';
       await loadBranches(branch.id);
       currentBranch = branch.id;
       writeRaw(KEYS.branch, currentBranch);
@@ -657,8 +682,8 @@
     }
   }
   async function handleDeleteBranch(branchId) {
-    if (!currentUser || !isAdminUser(currentUser)) {
-      showToast('Удалять ветки может только администратор.', true);
+    if (!currentUser || !canDeleteBranchUser(currentUser)) {
+      showToast('Удалять ветки могут редакторы и администрация.', true);
       return;
     }
     const branch = branches.find(function (b) { return b.id === branchId; });
@@ -776,9 +801,10 @@
 
   function renderMessageRole(role, nick) {
     const norm = roleNorm(role, nick);
-    if (norm === 'admin') return verifiedSvg('admin') + '<span class="f-msg-badge f-msg-badge-admin">' + roleLabel('admin') + '</span>';
-    if (norm === 'editor') return verifiedSvg('editor') + '<span class="f-msg-badge">' + roleLabel('editor') + '</span>';
-    return '';
+    const badge = norm === 'user' ? '' :
+      '<span class="f-msg-badge f-msg-badge-' + esc(norm) + '">' + esc(roleLabel(norm)) + '</span>';
+    if (isVerifiedRole(norm)) return verifiedSvg(norm) + badge;
+    return badge;
   }
   function renderMessageHtml(msg) {
     const editor = isEditorMessage(msg);
@@ -891,7 +917,7 @@
     const msg = messages.find(function (m) { return m.id === messageId; });
     if (!msg) return;
     const own = msg.nick.toLowerCase() === currentUser.nick.toLowerCase();
-    if (!own && !isEditorUser(currentUser)) {
+    if (!own && !canModerateUser(currentUser)) {
       showToast('Можно удалять только свои сообщения.', true);
       return;
     }
@@ -923,178 +949,250 @@
   }
 
   /* ===== Заявки администрации ===== */
+  let appsLoading = false;
+  function setAppError(text) { setError(ui.appError, text); }
+  function contactTypeLabel(type) {
+    if (type === 'discord') return 'Discord';
+    if (type === 'max') return 'MAX';
+    if (type === 'vk') return 'VK';
+    return type || '—';
+  }
+  function applicationCardHtml(a, prefix) {
+    const status = a.status || 'new';
+    const pending = status === 'new';
+    const actions = pending
+      ? '<button type="button" class="f-btn f-btn-lime f-btn-sm" data-action="decide-app" data-id="' + esc(a.id) + '" data-decision="accepted">Принять</button>' +
+        '<button type="button" class="f-btn f-btn-ghost f-btn-sm" data-action="decide-app" data-id="' + esc(a.id) + '" data-decision="rejected">Отклонить</button>'
+      : '<span class="f-app-status f-app-status-' + esc(status) + '">' + esc(appStatusLabel(status)) + '</span>' +
+        (a.decidedBy ? '<span class="f-list-state">Решение: ' + esc(a.decidedBy) + '</span>' : '');
+    return (
+      '<div class="f-admin-app" data-id="' + esc(a.id) + '" data-app-card="' + esc(prefix) + '">' +
+        '<div class="f-admin-app-head">' +
+          '<strong>' + esc(a.name || 'Без имени') + ', ' + esc(a.age || '—') + '</strong>' +
+          '<span class="f-app-status f-app-status-' + esc(status) + '">' + esc(appStatusLabel(status)) + '</span>' +
+        '</div>' +
+        '<p class="f-admin-app-meta">Roblox Studio: ' + esc(a.robloxNick || '—') + ' · ' + contactTypeLabel(a.contactType) + ': ' + esc(a.contact || '—') + '</p>' +
+        '<p class="f-admin-app-text"><strong>Почему:</strong> ' + esc(a.why || '') + '</p>' +
+        '<p class="f-admin-app-text"><strong>О себе:</strong> ' + esc(a.about || '') + '</p>' +
+        '<p class="f-admin-app-meta">Отправлена: ' + esc(formatTime(a.createdAt)) + '</p>' +
+        '<div class="f-list-actions">' + actions + '</div>' +
+      '</div>'
+    );
+  }
+  function renderAppManageList() {
+    if (!ui.appManage || !ui.appManageList) return;
+    const show = canModerateUser(currentUser);
+    ui.appManage.hidden = !show;
+    if (!show) { ui.appManageList.innerHTML = ''; return; }
+    if (!adminAppsCache.length) {
+      ui.appManageList.innerHTML = '<div class="f-list-empty">' + (applicationsLoaded ? 'Заявок пока нет.' : 'Загружаю заявки…') + '</div>';
+      return;
+    }
+    ui.appManageList.innerHTML = adminAppsCache.map(function (a) { return applicationCardHtml(a, 'manage'); }).join('');
+  }
+  async function loadApplicationsData(force) {
+    if (!canModerateUser(currentUser)) {
+      adminAppsCache = [];
+      applicationsLoaded = false;
+      renderAppManageList();
+      if (ui.adminApplications) ui.adminApplications.innerHTML = '';
+      return;
+    }
+    if (appsLoading) return;
+    appsLoading = true;
+    try {
+      const list = await ForumApi.listApplications();
+      adminAppsCache = Array.isArray(list) ? list : [];
+      applicationsLoaded = true;
+      setAdminError('');
+    } catch (err) {
+      if (!handleUnauthorized(err)) {
+        if (err && err.status === 403) setAdminError('Заявки доступны модераторам, редакторам и администрации.');
+        else if (ui.appManageList) ui.appManageList.innerHTML = '<div class="f-list-empty">Не удалось загрузить заявки.</div>';
+      }
+    } finally {
+      appsLoading = false;
+      renderAppManageList();
+      renderAdminApplications();
+    }
+  }
+  function updateApplicationManageVisibility() {
+    renderAppManageList();
+    if (canModerateUser(currentUser) && !applicationsLoaded) loadApplicationsData();
+  }
   async function submitApplication(e) {
     if (e) e.preventDefault();
-    setError(ui.appError, '');
-    if (!requireLogin('Войди, чтобы отправить заявку администрации.')) return;
-    const title = ui.appTitle.value.trim();
-    const text = ui.appText.value.trim();
-    if (!title) { setError(ui.appError, 'Укажи заголовок заявки.'); ui.appTitle.focus(); return; }
-    if (title.length > 120) { setError(ui.appError, 'Заголовок слишком длинный — максимум 120 символов.'); ui.appTitle.focus(); return; }
-    if (!text) { setError(ui.appError, 'Опиши суть заявки.'); ui.appText.focus(); return; }
-    if (text.length > 1000) { setError(ui.appError, 'Текст заявки слишком длинный — максимум 1000 символов.'); ui.appText.focus(); return; }
-    if (window.__RP_FILTER && (window.__RP_FILTER.isBadText(title) || window.__RP_FILTER.isBadText(text))) {
-      setError(ui.appError, 'Заявка содержит недопустимые слова.'); return;
+    setAppError('');
+    const contactType = (ui.appContactType.value || '').trim().toLowerCase();
+    const contact = (ui.appContact.value || '').trim();
+    const robloxNick = (ui.appRoblox.value || '').trim();
+    const name = (ui.appName.value || '').trim();
+    const ageRaw = (ui.appAge.value || '').trim();
+    const age = Number(ageRaw);
+    const why = (ui.appWhy.value || '').trim();
+    const about = (ui.appAbout.value || '').trim();
+    if (['discord', 'max', 'vk'].indexOf(contactType) < 0) { setAppError('Выбери способ связи: Discord, MAX или VK.'); ui.appContactType.focus(); return; }
+    if (!contact) { setAppError('Укажи контакт для связи.'); ui.appContact.focus(); return; }
+    if (contact.length > 200) { setAppError('Контакт слишком длинный — максимум 200 символов.'); ui.appContact.focus(); return; }
+    if (!robloxNick) { setAppError('Укажи ник в Roblox Studio.'); ui.appRoblox.focus(); return; }
+    if (robloxNick.length > 60) { setAppError('Ник в Roblox Studio слишком длинный.'); ui.appRoblox.focus(); return; }
+    if (!name) { setAppError('Укажи имя.'); ui.appName.focus(); return; }
+    if (name.length > 100) { setAppError('Имя слишком длинное.'); ui.appName.focus(); return; }
+    if (!ageRaw || !isFinite(age) || Math.floor(age) !== age || age < 13 || age > 100) { setAppError('Возраст должен быть числом от 13 до 100 лет.'); ui.appAge.focus(); return; }
+    if (!why) { setAppError('Напиши, почему ты хочешь работать с нами.'); ui.appWhy.focus(); return; }
+    if (!about) { setAppError('Расскажи о себе.'); ui.appAbout.focus(); return; }
+    if (why.length > 2000 || about.length > 2000) { setAppError('Текст ответа слишком длинный — максимум 2000 символов.'); return; }
+    if (window.__RP_FILTER && [contact, robloxNick, name, why, about].some(function (v) { return window.__RP_FILTER.isBadText(v); })) {
+      setAppError('Заявка содержит недопустимые слова.'); return;
     }
     ui.appSubmit.disabled = true;
     ui.appSubmit.textContent = 'Отправляю…';
     try {
-      await ForumApi.createApplication({ title: title, text: text });
-      ui.appTitle.value = '';
-      ui.appText.value = '';
-      ui.appNick.value = currentUser.nick;
-      applicationsLoaded = true;
-      showToast('Заявка отправлена администрации.');
-      if (isAdminUser(currentUser)) loadAdminPanel();
+      await ForumApi.createApplication({
+        contactType: contactType, contact: contact, robloxNick: robloxNick,
+        name: name, age: age, why: why, about: about
+      });
+      ui.appContactType.value = '';
+      ui.appContact.value = '';
+      ui.appRoblox.value = '';
+      ui.appName.value = '';
+      ui.appAge.value = '';
+      ui.appWhy.value = '';
+      ui.appAbout.value = '';
+      showToast('Заявка отправлена — её рассмотрит модератор или администрация.');
+      if (canModerateUser(currentUser)) await loadApplicationsData(true);
     } catch (err) {
-      if (!handleUnauthorized(err)) setError(ui.appError, (err && err.message) || 'Не удалось отправить заявку. Попробуй ещё раз.');
+      if (!handleUnauthorized(err)) setAppError((err && err.message) || 'Не удалось отправить заявку. Попробуй ещё раз.');
     } finally {
       ui.appSubmit.disabled = false;
       ui.appSubmit.textContent = 'Отправить заявку';
     }
   }
+  async function handleApplicationDecision(appId, decision) {
+    if (!currentUser || !canModerateUser(currentUser)) { showToast('Решение по заявкам доступно модераторам, редакторам и администрации.', true); return; }
+    setAdminError('');
+    setAppError('');
+    try {
+      await ForumApi.decideApplication({ id: appId, decision: decision });
+      showToast(decision === 'accepted' || decision === 'approve' ? 'Заявка принята.' : 'Заявка отклонена.');
+      await loadApplicationsData(true);
+    } catch (err) {
+      if (!handleUnauthorized(err)) showToast((err && err.message) || 'Не удалось вынести решение по заявке.', true);
+    }
+  }
+  function handleApplicationListClick(e) {
+    const btn = e.target.closest ? e.target.closest('button[data-action="decide-app"]') : null;
+    if (!btn) return;
+    const id = btn.getAttribute('data-id');
+    const decision = btn.getAttribute('data-decision');
+    if (id && decision) handleApplicationDecision(id, decision);
+  }
 
   /* ===== Друзья ===== */
   function setFriendError(text) { setError(ui.friendError, text); }
+  function roleTagHtml(role, nick) {
+    const r = roleNorm(role, nick);
+    return '<span class="f-role-badge" data-role="' + esc(r) + '">' + esc(roleLabel(r)) + '</span>';
+  }
   function renderFriends() {
     if (!ui.friendsList) return;
-    if (!currentUser) {
-      ui.friendRequests.innerHTML = '<div class="f-list-empty">Войди, чтобы увидеть заявки в друзья.</div>';
-      ui.friendsList.innerHTML = '<div class="f-list-empty">Войди, чтобы увидеть своих друзей.</div>';
-      ui.friendOutgoingWrap.hidden = true;
-      ui.friendOutgoing.innerHTML = '';
-      return;
-    }
-    const incoming = (friendRequests && friendRequests.incoming) || [];
-    const outgoing = (friendRequests && friendRequests.outgoing) || [];
-    if (!incoming.length) {
-      ui.friendRequests.innerHTML = '<div class="f-list-empty">Входящих заявок нет.</div>';
-    } else {
-      ui.friendRequests.innerHTML = incoming.map(function (f) {
-        return (
-          '<div class="f-list-row" data-nick="' + esc(f.nick) + '">' +
-            '<div class="f-list-main"><span class="f-list-avatar" aria-hidden="true">' + esc(initialOf(f.nick)) + '</span>' +
-              '<span class="f-list-nick">' + esc(f.nick) + '</span>' +
-              '<span class="f-role-tag">' + esc(roleLabel(roleNorm(f.role, f.nick))) + '</span></div>' +
-            '<div class="f-list-actions">' +
-              '<button type="button" class="f-btn f-btn-lime f-btn-sm" data-action="accept-friend" data-nick="' + esc(f.nick) + '">Принять</button>' +
-              '<button type="button" class="f-btn f-btn-ghost f-btn-sm" data-action="reject-friend" data-nick="' + esc(f.nick) + '">Отклонить</button>' +
-            '</div>' +
-          '</div>'
-        );
-      }).join('');
-    }
-    if (!friends.length) {
-      ui.friendsList.innerHTML = '<div class="f-list-empty">Пока нет друзей — найди пользователя по нику.</div>';
-    } else {
-      ui.friendsList.innerHTML = friends.map(function (f) {
-        return (
-          '<div class="f-list-row" data-nick="' + esc(f.nick) + '">' +
-            '<div class="f-list-main"><span class="f-list-avatar" aria-hidden="true">' + esc(initialOf(f.nick)) + '</span>' +
-              '<span class="f-list-nick">' + esc(f.nick) + '</span>' +
-              '<span class="f-role-tag">' + esc(roleLabel(roleNorm(f.role, f.nick))) + '</span></div>' +
-            '<div class="f-list-actions">' +
-              '<button type="button" class="f-btn f-btn-ghost f-btn-sm" data-action="remove-friend" data-nick="' + esc(f.nick) + '">Удалить из друзей</button>' +
-            '</div>' +
-          '</div>'
-        );
-      }).join('');
-    }
-    ui.friendOutgoingWrap.hidden = !outgoing.length;
-    ui.friendOutgoing.innerHTML = outgoing.map(function (f) {
-      return '<div class="f-list-row"><div class="f-list-main"><span class="f-list-avatar" aria-hidden="true">' + esc(initialOf(f.nick)) + '</span><span class="f-list-nick">' + esc(f.nick) + '</span><span class="f-list-state">Заявка отправлена</span></div></div>';
+    if (ui.friendsHint) ui.friendsHint.hidden = !!currentUser;
+    if (!currentUser) { ui.friendsList.innerHTML = '<div class="f-list-empty">Войди, чтобы увидеть друзей.</div>'; return; }
+    if (!friends.length) { ui.friendsList.innerHTML = '<div class="f-list-empty">Друзей пока нет — найди участника по нику и добавь его.</div>'; return; }
+    ui.friendsList.innerHTML = friends.map(function (f) {
+      return (
+        '<div class="f-list-row" data-nick="' + esc(f.nick) + '">' +
+          '<div class="f-list-main"><span class="f-list-avatar" aria-hidden="true">' + esc(initialOf(f.nick)) + '</span>' +
+            '<span class="f-list-nick">' + esc(f.nick) + '</span>' + roleTagHtml(f.role, f.nick) +
+          '</div>' +
+          '<div class="f-list-actions">' +
+            '<button type="button" class="f-btn f-btn-ghost f-btn-sm" data-action="remove-friend" data-nick="' + esc(f.nick) + '">Удалить</button>' +
+          '</div>' +
+        '</div>'
+      );
     }).join('');
-    renderFriendSearch();
   }
   function renderFriendSearch() {
     if (!ui.friendSearchResults) return;
-    if (!currentUser) { ui.friendSearchResults.innerHTML = ''; return; }
+    if (!currentUser) {
+      ui.friendSearchResults.innerHTML = '';
+      return;
+    }
     if (!searchResults.length) { ui.friendSearchResults.innerHTML = ''; return; }
-    const meLow = currentUser.nick.toLowerCase();
+    const friendsLow = new Set(friends.map(function (f) { return f.nick.toLowerCase(); }));
     ui.friendSearchResults.innerHTML = searchResults.map(function (u) {
-      const low = u.nick.toLowerCase();
-      const isSelf = low === meLow;
-      const isFriend = friends.some(function (f) { return f.nick.toLowerCase() === low; });
-      const isOutgoing = ((friendRequests && friendRequests.outgoing) || []).some(function (f) { return f.nick.toLowerCase() === low; });
-      const isIncoming = ((friendRequests && friendRequests.incoming) || []).some(function (f) { return f.nick.toLowerCase() === low; });
-      let action = '';
-      if (isSelf) action = '<span class="f-list-state">Это ты</span>';
-      else if (isFriend) action = '<span class="f-list-state">В друзьях</span>';
-      else if (isOutgoing) action = '<span class="f-list-state">Заявка отправлена</span>';
-      else if (isIncoming) action = '<button type="button" class="f-btn f-btn-lime f-btn-sm" data-action="accept-friend" data-nick="' + esc(u.nick) + '">Принять заявку</button>';
-      else action = '<button type="button" class="f-btn f-btn-lime f-btn-sm" data-action="add-friend" data-nick="' + esc(u.nick) + '">Добавить в друзья</button>';
+      const isSelf = currentUser && u.nick.toLowerCase() === currentUser.nick.toLowerCase();
+      const isFriend = friendsLow.has(u.nick.toLowerCase());
+      const btn = isSelf
+        ? '<span class="f-list-state">это ты</span>'
+        : (isFriend
+          ? '<span class="f-list-state">уже в друзьях</span>'
+          : '<button type="button" class="f-btn f-btn-lime f-btn-sm" data-action="add-friend" data-nick="' + esc(u.nick) + '">Добавить в друзья</button>');
       return (
         '<div class="f-list-row" data-nick="' + esc(u.nick) + '">' +
           '<div class="f-list-main"><span class="f-list-avatar" aria-hidden="true">' + esc(initialOf(u.nick)) + '</span>' +
-            '<span class="f-list-nick">' + esc(u.nick) + '</span>' +
-            '<span class="f-role-tag">' + esc(roleLabel(roleNorm(u.role, u.nick))) + '</span></div>' +
-          '<div class="f-list-actions">' + action + '</div>' +
+            '<span class="f-list-nick">' + esc(u.nick) + '</span>' + roleTagHtml(u.role, u.nick) +
+          '</div>' +
+          '<div class="f-list-actions">' + btn + '</div>' +
         '</div>'
       );
     }).join('');
   }
   async function loadFriendsData() {
-    if (!currentUser) { friends = []; friendRequests = { incoming: [], outgoing: [] }; renderFriends(); return; }
-    const nickAtStart = currentUser.nick;
+    if (!currentUser) {
+      friends = [];
+      friendsLoaded = false;
+      renderFriends();
+      renderFriendSearch();
+      return;
+    }
     try {
-      const results = await Promise.all([ForumApi.listFriends(), ForumApi.listFriendRequests()]);
-      if (!currentUser || currentUser.nick !== nickAtStart) return;
-      friends = Array.isArray(results[0]) ? results[0] : [];
-      friendRequests = results[1] && typeof results[1] === 'object' ? results[1] : { incoming: [], outgoing: [] };
+      const list = await ForumApi.listFriends();
+      friends = Array.isArray(list) ? list : [];
       friendsLoaded = true;
       setFriendError('');
       renderFriends();
+      renderFriendSearch();
     } catch (err) {
       if (!handleUnauthorized(err)) setFriendError((err && err.message) || 'Не удалось загрузить друзей.');
     }
   }
-  async function searchUsers() {
+  async function doFriendSearch() {
     setFriendError('');
-    if (!requireLogin('Войди, чтобы искать друзей.')) return;
-    const q = ui.friendSearch.value.trim();
-    if (!q) { setFriendError('Введи ник для поиска.'); ui.friendSearch.focus(); return; }
-    ui.friendSearchBtn.disabled = true;
+    if (!requireLogin('Войди, чтобы искать пользователей.')) return;
+    const q = (ui.friendSearch.value || '').trim();
+    if (!q) { searchResults = []; renderFriendSearch(); return; }
     try {
-      searchResults = await ForumApi.searchUsers(q);
-      if (!searchResults.length) {
-        ui.friendSearchResults.innerHTML = '<div class="f-list-empty">Никого не нашёл по запросу «' + esc(q) + '».</div>';
-      } else {
-        renderFriendSearch();
+      const list = await ForumApi.searchUsers(q);
+      searchResults = Array.isArray(list) ? list : [];
+      for (let i = 0; i < searchResults.length; i++) {
+        const a = searchResults[i].nick.toLowerCase();
+        for (let j = i + 1; j < searchResults.length; j++) {
+          if (searchResults[j].nick.toLowerCase() === a) { searchResults.splice(j, 1); j--; }
+        }
       }
+      renderFriendSearch();
     } catch (err) {
-      if (!handleUnauthorized(err)) setFriendError((err && err.message) || 'Не удалось выполнить поиск.');
-    } finally {
-      ui.friendSearchBtn.disabled = false;
+      if (!handleUnauthorized(err)) setFriendError((err && err.message) || 'Не удалось найти пользователей.');
     }
   }
   async function handleFriendAction(action, nick) {
-    if (!requireLogin('Войди, чтобы управлять друзьями.')) return;
+    if (!currentUser) { requireLogin('Войди, чтобы управлять друзьями.'); return; }
+    if (!nick) return;
+    setFriendError('');
     try {
       if (action === 'add-friend') {
         await ForumApi.sendFriendRequest(nick);
-        showToast('Заявка в друзья отправлена.');
-      } else if (action === 'accept-friend') {
-        await ForumApi.acceptFriendRequest(nick);
-        showToast('Заявка в друзья принята.');
-      } else if (action === 'reject-friend') {
-        await ForumApi.rejectFriendRequest(nick);
-        showToast('Заявка в друзья отклонена.');
+        showToast('Пользователь ' + nick + ' добавлен в друзья.');
+        await loadFriendsData();
       } else if (action === 'remove-friend') {
         await ForumApi.removeFriend(nick);
-        showToast('Пользователь удалён из друзей.');
+        showToast('Пользователь ' + nick + ' удалён из друзей.');
+        await loadFriendsData();
       }
-      await loadFriendsData();
     } catch (err) {
-      if (!handleUnauthorized(err)) showToast((err && err.message) || 'Не удалось выполнить действие.', true);
+      if (!handleUnauthorized(err)) setFriendError((err && err.message) || 'Не удалось выполнить действие.');
     }
-  }
-  function handleFriendsClick(e) {
-    const btn = e.target.closest ? e.target.closest('button[data-action]') : null;
-    if (!btn) return;
-    const action = btn.getAttribute('data-action');
-    if (['add-friend', 'accept-friend', 'reject-friend', 'remove-friend'].indexOf(action) < 0) return;
-    const nick = btn.getAttribute('data-nick');
-    if (nick) handleFriendAction(action, nick);
   }
 
   /* ===== Беседы ===== */
@@ -1103,159 +1201,112 @@
   function activeGroup() {
     return activeGroupId ? groups.find(function (g) { return g.id === activeGroupId; }) || null : null;
   }
+  function pollGroupsSilent() {
+    if (currentUser && activeGroupId) loadGroupMessages(activeGroupId, true);
+  }
   function renderGroups() {
     renderGroupsList();
     renderGroupChat();
   }
   function renderGroupsList() {
     if (!ui.groupsList) return;
+    if (ui.groupForm) ui.groupForm.hidden = !currentUser;
+    if (ui.groupsHint) ui.groupsHint.hidden = !!currentUser;
     if (!currentUser) {
-      ui.groupsList.innerHTML = '<div class="f-list-empty">Войди, чтобы увидеть свои беседы.</div>';
+      ui.groupsList.innerHTML = '<div class="f-list-empty">Войди, чтобы создавать беседы и писать в них.</div>';
       return;
     }
     if (!groups.length) {
-      ui.groupsList.innerHTML = '<div class="f-list-empty">Бесед пока нет — создай первую форму ниже.</div>';
+      ui.groupsList.innerHTML = '<div class="f-list-empty">Бесед пока нет — создай первую и пригласи друзей.</div>';
       return;
     }
     ui.groupsList.innerHTML = groups.map(function (g) {
-      const thumb = g.photo
-        ? '<img class="f-group-thumb" src="' + esc(g.photo) + '" alt="" />'
-        : '<span class="f-group-thumb f-group-thumb-fallback" aria-hidden="true">' + esc(initialOf(g.name)) + '</span>';
-      const count = g.members.length;
       return (
-        '<div class="f-group-item" data-id="' + esc(g.id) + '">' +
-          thumb +
-          '<div class="f-group-item-main">' +
+        '<button type="button" class="f-group-item" data-action="open-group" data-id="' + esc(g.id) + '">' +
+          '<span class="f-group-thumb f-group-thumb-fallback" aria-hidden="true">' + esc(initialOf(g.name)) + '</span>' +
+          '<span class="f-group-item-main">' +
             '<span class="f-group-item-name">' + esc(g.name) + '</span>' +
-            '<span class="f-group-item-sub">' + (count === 1 ? '1 участник' : count + ' участников') + '</span>' +
-          '</div>' +
-          '<button type="button" class="f-btn f-btn-lime f-btn-sm" data-action="open-group" data-id="' + esc(g.id) + '">Открыть</button>' +
-        '</div>'
+            '<span class="f-group-item-sub">' + esc((g.members || []).length) + ' участн. · создатель ' + esc(g.owner || '—') + '</span>' +
+          '</span>' +
+        '</button>'
       );
     }).join('');
   }
-  function renderGroupChat() {
-    if (!ui.groupChat) return;
-    const group = activeGroup();
-    if (!group) {
-      ui.groupChat.hidden = true;
-      ui.groupListWrap.hidden = false;
-      renderGroupsList();
+  function groupMessageHtml(m) {
+    const own = currentUser && String(m.nick).toLowerCase() === currentUser.nick.toLowerCase();
+    const role = roleNorm(m.role, m.nick);
+    const badge = '<span class="f-msg-badge f-msg-badge-' + esc(role) + '">' + esc(roleLabel(role)) + '</span>';
+    const photo = m.photo ? '<img class="f-group-msg-photo" src="' + esc(m.photo) + '" alt="Фото в беседе от ' + esc(m.nick) + '" loading="lazy" />' : '';
+    return (
+      '<article class="f-msg' + (own ? ' own' : '') + (isVerifiedRole(role) ? ' is-editor' : '') + '" data-id="' + esc(m.id) + '">' +
+        '<span class="f-msg-avatar" aria-hidden="true">' + esc(initialOf(m.nick)) + '</span>' +
+        '<div class="f-msg-main">' +
+          '<div class="f-msg-head">' +
+            '<span class="f-msg-nick">' + esc(m.nick) + '</span>' + badge + verifiedSvg(role) +
+            '<span class="f-msg-time">' + esc(formatTime(m.createdAt)) + '</span>' +
+          '</div>' +
+          (m.text ? '<p class="f-msg-text">' + esc(m.text) + '</p>' : '') +
+          photo +
+        '</div>' +
+      '</article>'
+    );
+  }
+  function renderGroupChatMessages() {
+    if (!ui.groupMessages) return;
+    if (!groupMessages.length) {
+      ui.groupMessages.innerHTML = '<div class="f-empty f-empty-sm"><span>Сообщений пока нет — напиши первым.</span></div>';
       return;
     }
-    ui.groupListWrap.hidden = true;
-    ui.groupChat.hidden = false;
-    ui.groupChatTitle.textContent = group.name;
-    ui.groupChatSub.textContent = 'Владелец: ' + group.owner + ' · ' + (group.members.length === 1 ? '1 участник' : group.members.length + ' участников');
-    if (group.photo) {
-      ui.groupChatPhoto.src = group.photo;
-      ui.groupChatPhoto.hidden = false;
-    } else {
-      ui.groupChatPhoto.removeAttribute('src');
-      ui.groupChatPhoto.hidden = true;
-    }
-    const canDelete = !!currentUser && (group.owner.toLowerCase() === currentUser.nick.toLowerCase() || isAdminUser(currentUser));
-    ui.groupDeleteBtn.hidden = !canDelete;
-    ui.groupMembersList.innerHTML = group.members.map(function (m) {
-      const isOwner = m.toLowerCase() === group.owner.toLowerCase();
-      const canRemove = !isOwner && !!currentUser;
-      const self = currentUser && m.toLowerCase() === currentUser.nick.toLowerCase();
-      return (
-        '<div class="f-list-row" data-nick="' + esc(m) + '">' +
-          '<div class="f-list-main"><span class="f-list-avatar" aria-hidden="true">' + esc(initialOf(m)) + '</span>' +
-            '<span class="f-list-nick">' + esc(m) + '</span>' +
-            (self ? '<span class="f-list-state">это ты</span>' : '') +
-            (isOwner ? '<span class="f-role-tag">владелец</span>' : '') +
-          '</div>' +
-          '<div class="f-list-actions">' +
-            (canRemove ? '<button type="button" class="f-btn f-btn-ghost f-btn-sm" data-action="remove-group-member" data-nick="' + esc(m) + '">Убрать</button>' : '') +
-          '</div>' +
-        '</div>'
-      );
-    }).join('');
-    renderGroupMessages();
+    ui.groupMessages.innerHTML = groupMessages.map(groupMessageHtml).join('');
+    ui.groupMessages.scrollTop = ui.groupMessages.scrollHeight;
   }
-  function renderGroupMessages(options) {
-    const opts = options || {};
-    if (!ui.groupMessages) return;
-    const sig = JSON.stringify({
-      g: activeGroupId, m: groupMessages,
-      u: currentUser ? currentUser.nick + ':' + currentUser.role : ''
-    });
-    if (sig === groupMessagesSig && !opts.forceScroll) return;
-    const prevScroll = ui.groupMessages.scrollTop;
-    const wasNearBottom = ui.groupMessages.scrollHeight - ui.groupMessages.scrollTop - ui.groupMessages.clientHeight < 90;
-    if (!groupMessages.length) {
-      ui.groupMessages.innerHTML = '<div class="f-empty"><strong>Пока тихо</strong><span>Напиши первое сообщение в беседу.</span></div>';
-    } else {
-      ui.groupMessages.innerHTML = groupMessages.map(function (msg) {
-        const own = !!(currentUser && currentUser.nick.toLowerCase() === msg.nick.toLowerCase());
+  function renderGroupChat() {
+    const group = activeGroup();
+    if (ui.groupChat) ui.groupChat.hidden = !group;
+    if (ui.groupsListWrap) ui.groupsListWrap.hidden = !!group;
+    if (!group) {
+      if (ui.groupMessages) ui.groupMessages.innerHTML = '';
+      return;
+    }
+    if (ui.groupChatTitle) ui.groupChatTitle.textContent = group.name;
+    if (ui.groupChatSub) ui.groupChatSub.textContent = (group.members || []).length + ' участн. · создатель ' + (group.owner || '—');
+    const canDelete = !!currentUser && (String(group.owner || '').toLowerCase() === currentUser.nick.toLowerCase() || isAdminUser(currentUser));
+    if (ui.groupDeleteBtn) ui.groupDeleteBtn.hidden = !canDelete;
+    if (ui.groupMembersList) {
+      ui.groupMembersList.innerHTML = (group.members || []).map(function (m) {
+        const isOwner = String(m).toLowerCase() === String(group.owner || '').toLowerCase();
+        const self = currentUser && String(m).toLowerCase() === currentUser.nick.toLowerCase();
+        const canRemove = !isOwner && !!currentUser && String(group.owner || '').toLowerCase() === currentUser.nick.toLowerCase() || false;
+        const canRemoveAny = !isOwner && !!currentUser && (String(group.owner || '').toLowerCase() === currentUser.nick.toLowerCase() || isAdminUser(currentUser));
         return (
-          '<article class="f-msg' + (own ? ' own' : '') + (msg.role === 'admin' ? ' is-admin' : '') + '" data-id="' + esc(msg.id) + '">' +
-            '<div class="f-msg-avatar" aria-hidden="true">' + esc(initialOf(msg.nick)) + '</div>' +
-            '<div class="f-msg-main">' +
-              '<div class="f-msg-head">' +
-                '<span class="f-msg-nick">' + esc(msg.nick) + '</span>' +
-                renderMessageRole(msg.role, msg.nick) +
-                '<time class="f-msg-time" datetime="' + esc(msg.createdAt) + '">' + esc(formatTime(msg.createdAt)) + '</time>' +
-              '</div>' +
-              '<p class="f-msg-text">' + esc(msg.text) + '</p>' +
+          '<div class="f-list-row" data-nick="' + esc(m) + '">' +
+            '<div class="f-list-main"><span class="f-list-avatar" aria-hidden="true">' + esc(initialOf(m)) + '</span>' +
+              '<span class="f-list-nick">' + esc(m) + '</span>' +
+              (self ? '<span class="f-list-state">это ты</span>' : '') +
+              (isOwner ? '<span class="f-role-tag">создатель</span>' : '') +
             '</div>' +
-          '</article>'
+            '<div class="f-list-actions">' +
+              (canRemoveAny ? '<button type="button" class="f-btn f-btn-ghost f-btn-sm" data-action="remove-member" data-nick="' + esc(m) + '">Убрать</button>' : '') +
+            '</div>' +
+          '</div>'
         );
       }).join('');
     }
-    groupMessagesSig = sig;
-    if (opts.forceScroll || wasNearBottom) ui.groupMessages.scrollTop = ui.groupMessages.scrollHeight;
-    else ui.groupMessages.scrollTop = prevScroll;
+    renderGroupChatMessages();
+    updateGroupCounter();
   }
-  async function refreshGroupMessages(options) {
-    const opts = options || {};
-    const id = activeGroupId;
-    if (!id || !currentUser) return;
+  async function loadGroupMessages(groupId, silent) {
+    if (!groupId) return;
     try {
-      const list = await ForumApi.listGroupMessages(id);
-      if (activeGroupId !== id) return;
-      groupMessages = Array.isArray(list) ? list : [];
-      setGroupChatError('');
-      renderGroupMessages({ forceScroll: !!opts.forceScroll });
-    } catch (err) {
-      if (activeGroupId !== id) return;
-      if (!handleUnauthorized(err)) {
-        if (err && (err.status === 403 || err.status === 404)) {
-          activeGroupId = '';
-          groupMessages = [];
-          groupMessagesSig = '';
-          await loadGroups();
-          showToast(err.status === 404 ? 'Беседа была удалена.' : 'Беседа больше недоступна.', true);
-          return;
-        }
-        if (!opts.silent) setGroupChatError((err && err.message) || 'Не удалось загрузить сообщения беседы.');
+      const list = await ForumApi.listGroupMessages(groupId);
+      const sig = JSON.stringify((list || []).map(function (m) { return [m.id, m.text, m.photo ? m.photo.length : 0]; }));
+      if (!silent || sig !== groupMessagesSig) {
+        groupMessagesSig = sig;
+        groupMessages = Array.isArray(list) ? list : [];
+        if (activeGroupId === groupId) renderGroupChatMessages();
       }
-    }
-  }
-  async function pollGroupsSilent() {
-    if (!currentUser || !activeGroupId) return;
-    const id = activeGroupId;
-    try {
-      const list = await ForumApi.listGroups();
-      if (!currentUser || !activeGroupId || activeGroupId !== id) return;
-      groups = Array.isArray(list) ? list : [];
-      if (!groups.some(function (g) { return g.id === id; })) {
-        activeGroupId = '';
-        groupMessages = [];
-        groupMessagesSig = '';
-        setGroupChatError('');
-        renderGroupsList();
-        renderGroupChat();
-        showToast('Беседа была удалена.', true);
-        return;
-      }
-      renderGroupsList();
-      renderGroupChat();
-      await refreshGroupMessages({ silent: true });
     } catch (err) {
-      if (err && err.status === 401) handleUnauthorized(err);
+      if (!handleUnauthorized(err) && !silent) setGroupChatError((err && err.message) || 'Не удалось загрузить сообщения беседы.');
     }
   }
   async function loadGroups(preferredId) {
@@ -1264,154 +1315,147 @@
       activeGroupId = '';
       groupMessages = [];
       groupMessagesSig = '';
-      renderGroupsList();
-      renderGroupChat();
+      renderGroups();
       return;
     }
-    const nickAtStart = currentUser.nick;
     try {
       const list = await ForumApi.listGroups();
-      if (!currentUser || currentUser.nick !== nickAtStart) return;
       groups = Array.isArray(list) ? list : [];
-      if (preferredId && groups.some(function (g) { return g.id === preferredId; })) activeGroupId = preferredId;
       if (activeGroupId && !groups.some(function (g) { return g.id === activeGroupId; })) activeGroupId = '';
-      renderGroupsList();
-      renderGroupChat();
-      if (activeGroupId) await refreshGroupMessages({ forceScroll: true });
+      if (preferredId && groups.some(function (g) { return g.id === preferredId; })) activeGroupId = preferredId;
+      renderGroups();
+      if (activeGroupId) await loadGroupMessages(activeGroupId);
     } catch (err) {
-      if (!handleUnauthorized(err)) {
-        showToast((err && err.message) || 'Не удалось загрузить беседы.', true);
-        renderGroupsList();
-        renderGroupChat();
-      }
+      if (!handleUnauthorized(err)) setGroupFormError((err && err.message) || 'Не удалось загрузить беседы.');
     }
   }
   async function openGroup(groupId) {
-    if (!requireLogin('Войди, чтобы открыть беседу.')) return;
+    if (!groupId) return;
+    setGroupChatError('');
     activeGroupId = groupId;
     groupMessages = [];
     groupMessagesSig = '';
-    setGroupChatError('');
-    renderGroupsList();
+    renderGroups();
     renderGroupChat();
-    await refreshGroupMessages({ forceScroll: true });
-    if (ui.groupsSection) ui.groupsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    if (ui.groupMessageInput) ui.groupMessageInput.focus();
+    await loadGroupMessages(groupId);
   }
-  function backToGroupsList() {
+  async function backToGroupsList() {
     activeGroupId = '';
     groupMessages = [];
     groupMessagesSig = '';
-    setGroupChatError('');
-    setGroupFormError('');
-    renderGroupsList();
+    clearGroupDraftPhoto();
+    renderGroups();
     renderGroupChat();
-  }
-  function handleGroupPhotoChange() {
-    setGroupFormError('');
-    const file = ui.groupPhoto.files && ui.groupPhoto.files[0];
-    if (!file) { clearGroupDraftPhoto(); return; }
-    if (!/^image\//.test(file.type || '')) {
-      setGroupFormError('Выбери изображение (JPG, PNG, WebP и т.п.).');
-      ui.groupPhoto.value = '';
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = function () {
-      const dataUrl = String(reader.result || '');
-      if (dataUrl.length > MAX_PHOTO) {
-        setGroupFormError('Фото должно быть не больше 1,5 МБ.');
-        ui.groupPhoto.value = '';
-        clearGroupDraftPhoto();
-        return;
-      }
-      groupDraftPhoto = dataUrl;
-      ui.groupPhotoPreview.src = dataUrl;
-      ui.groupPhotoPreviewWrap.hidden = false;
-    };
-    reader.onerror = function () {
-      setGroupFormError('Не удалось прочитать файл фото.');
-      ui.groupPhoto.value = '';
-    };
-    reader.readAsDataURL(file);
+    await loadGroups();
   }
   function clearGroupDraftPhoto() {
     groupDraftPhoto = '';
-    if (ui.groupPhoto) ui.groupPhoto.value = '';
-    if (ui.groupPhotoPreview) ui.groupPhotoPreview.removeAttribute('src');
+    if (ui.groupPhotoInput) ui.groupPhotoInput.value = '';
     if (ui.groupPhotoPreviewWrap) ui.groupPhotoPreviewWrap.hidden = true;
+    if (ui.groupPhotoPreview) { ui.groupPhotoPreview.removeAttribute('src'); ui.groupPhotoPreview.hidden = true; }
+  }
+  function fileToDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      const reader = new FileReader();
+      reader.onload = function () { resolve(String(reader.result || '')); };
+      reader.onerror = function () { reject(new Error('Не удалось прочитать файл.')); };
+      reader.readAsDataURL(file);
+    });
+  }
+  function shrinkImageDataUrl(dataUrl, maxBytes) {
+    return new Promise(function (resolve, reject) {
+      const img = new Image();
+      img.onload = function () {
+        let scale = Math.min(1, 1200 / Math.max(img.width || 1200, img.height || 1200));
+        for (let attempt = 0; attempt < 8; attempt++) {
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round((img.width || 1200) * scale));
+          canvas.height = Math.max(1, Math.round((img.height || 1200) * scale));
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          for (let q = 0.9; q >= 0.35; q -= 0.1) {
+            let out = '';
+            try { out = canvas.toDataURL('image/jpeg', q); } catch (e) { out = ''; }
+            if (out && out.length <= maxBytes) { resolve(out); return; }
+          }
+          scale *= 0.72;
+          if (canvas.width <= 24 || canvas.height <= 24) break;
+        }
+        reject(new Error('Не удалось уменьшить фото до 300 КБ. Попробуй другое фото.'));
+      };
+      img.onerror = function () { reject(new Error('Не удалось открыть изображение.')); };
+      img.src = dataUrl;
+    });
+  }
+  async function handleGroupPhotoChange() {
+    const input = ui.groupPhotoInput;
+    const file = input && input.files && input.files[0];
+    if (!file) { clearGroupDraftPhoto(); return; }
+    setGroupChatError('');
+    if (file.size > 8 * 1024 * 1024) { clearGroupDraftPhoto(); setGroupChatError('Файл слишком большой — максимум 8 МБ.'); return; }
+    try {
+      let dataUrl = await fileToDataUrl(file);
+      if (dataUrl.length > ForumApi.MAX_GROUP_PHOTO_IN) dataUrl = await shrinkImageDataUrl(dataUrl, ForumApi.MAX_GROUP_PHOTO_IN);
+      if (dataUrl.length > ForumApi.MAX_GROUP_PHOTO_IN) throw new Error('Фото слишком большое — максимум 300 КБ.');
+      groupDraftPhoto = dataUrl;
+      if (ui.groupPhotoPreview) { ui.groupPhotoPreview.src = dataUrl; ui.groupPhotoPreview.hidden = false; }
+      if (ui.groupPhotoPreviewWrap) ui.groupPhotoPreviewWrap.hidden = false;
+    } catch (err) {
+      clearGroupDraftPhoto();
+      setGroupChatError((err && err.message) || 'Не удалось подготовить фото.');
+    }
   }
   async function submitGroup(e) {
     if (e) e.preventDefault();
     setGroupFormError('');
     if (!requireLogin('Войди, чтобы создать беседу.')) return;
-    const name = ui.groupName.value.trim();
+    const name = (ui.groupName.value || '').trim();
     if (!name) { setGroupFormError('Название беседы не может быть пустым.'); ui.groupName.focus(); return; }
     if (name.length > 80) { setGroupFormError('Название беседы слишком длинное — максимум 80 символов.'); ui.groupName.focus(); return; }
-    if (window.__RP_FILTER && window.__RP_FILTER.isBadText(name)) {
-      setGroupFormError('Название содержит недопустимые слова.'); ui.groupName.focus(); return;
-    }
-    if (groupDraftPhoto && groupDraftPhoto.length > MAX_PHOTO) {
-      setGroupFormError('Фото должно быть не больше 1,5 МБ.'); return;
-    }
-    const members = ui.groupMembers.value.split(/[,\s]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (window.__RP_FILTER && window.__RP_FILTER.isBadText(name)) { setGroupFormError('Название содержит недопустимые слова.'); ui.groupName.focus(); return; }
+    const members = (ui.groupMembers.value || '').split(/[,\s]+/).map(function (x) { return x.trim(); }).filter(Boolean);
     ui.groupSubmit.disabled = true;
     ui.groupSubmit.textContent = 'Создаю…';
     try {
-      const group = await ForumApi.createGroup({ name: name, photo: groupDraftPhoto, members: members });
+      const group = await ForumApi.createGroup({ name: name, members: members });
       ui.groupName.value = '';
       ui.groupMembers.value = '';
-      clearGroupDraftPhoto();
-      activeGroupId = group.id;
-      groupMessages = [];
-      groupMessagesSig = '';
-      await loadGroups(group.id);
-      if (ui.groupsSection) ui.groupsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
       showToast('Беседа создана.');
-      if (ui.groupMessageInput) ui.groupMessageInput.focus();
+      await loadGroups(group.id);
+      if (group.id) await openGroup(group.id);
     } catch (err) {
-      if (!handleUnauthorized(err)) setGroupFormError((err && err.message) || 'Не удалось создать беседу. Попробуй ещё раз.');
+      if (!handleUnauthorized(err)) setGroupFormError((err && err.message) || 'Не удалось создать беседу.');
     } finally {
       ui.groupSubmit.disabled = false;
       ui.groupSubmit.textContent = 'Создать беседу';
     }
   }
-  async function submitGroupMessage() {
+  async function submitGroupMessage(e) {
+    if (e) e.preventDefault();
+    setGroupChatError('');
     if (!requireLogin('Войди, чтобы писать в беседу.')) return;
     const group = activeGroup();
     if (!group || groupSending) return;
-    setGroupChatError('');
-    const raw = ui.groupMessageInput.value;
-    const text = raw.trim();
-    if (!text) { setGroupChatError('Сообщение не может быть пустым.'); ui.groupMessageInput.focus(); return; }
-    if (raw.length > ForumApi.MAX_MESSAGE) { setGroupChatError('Сообщение слишком длинное — максимум ' + ForumApi.MAX_MESSAGE + ' символов.'); return; }
-    if (window.__RP_FILTER && window.__RP_FILTER.isBadText(text)) {
-      setGroupChatError('Сообщение содержит недопустимые слова');
-      showToast('Сообщение содержит недопустимые слова', true);
-      return;
-    }
+    const text = (ui.groupMessageInput.value || '').trim();
+    if (!text && !groupDraftPhoto) { setGroupChatError('Сообщение не может быть пустым.'); ui.groupMessageInput.focus(); return; }
+    if (text.length > ForumApi.MAX_MESSAGE) { setGroupChatError('Сообщение слишком длинное — максимум ' + ForumApi.MAX_MESSAGE + ' символов.'); return; }
+    if (text && window.__RP_FILTER && window.__RP_FILTER.isBadText(text)) { setGroupChatError('Сообщение содержит недопустимые слова'); return; }
     groupSending = true;
     ui.groupSendBtn.disabled = true;
     ui.groupSendBtn.textContent = 'Отправляю…';
     try {
-      await ForumApi.sendGroupMessage({ groupId: group.id, text: text });
+      await ForumApi.sendGroupMessage({ groupId: group.id, text: text, photo: groupDraftPhoto });
       ui.groupMessageInput.value = '';
+      clearGroupDraftPhoto();
       updateGroupCounter();
-      groupSending = false;
-      ui.groupSendBtn.disabled = false;
-      ui.groupSendBtn.textContent = 'Отправить';
-      await refreshGroupMessages({ forceScroll: true });
+      await loadGroupMessages(group.id);
     } catch (err) {
-      if (handleUnauthorized(err)) setGroupChatError(err.message || 'Сессия истекла — войди заново');
-      else setGroupChatError((err && err.message) || 'Не удалось отправить сообщение в беседу.');
+      if (!handleUnauthorized(err)) setGroupChatError((err && err.message) || 'Не удалось отправить сообщение.');
     } finally {
       groupSending = false;
       ui.groupSendBtn.disabled = false;
       ui.groupSendBtn.textContent = 'Отправить';
     }
-  }
-  function updateGroupCounter() {
-    if (ui.groupCharCounter && ui.groupMessageInput) ui.groupCharCounter.textContent = ui.groupMessageInput.value.length + ' / ' + ForumApi.MAX_MESSAGE;
   }
   async function submitGroupMemberAdd(e) {
     if (e) e.preventDefault();
@@ -1419,7 +1463,7 @@
     if (!requireLogin('Войди, чтобы управлять участниками беседы.')) return;
     const group = activeGroup();
     if (!group) return;
-    const nick = ui.groupMemberAdd.value.trim();
+    const nick = (ui.groupMemberAdd.value || '').trim();
     if (!nick) { setGroupChatError('Укажи ник нового участника.'); ui.groupMemberAdd.focus(); return; }
     ui.groupMemberAddBtn.disabled = true;
     try {
@@ -1436,60 +1480,64 @@
   async function handleRemoveGroupMember(nick) {
     const group = activeGroup();
     if (!group || !nick) return;
+    setGroupChatError('');
     try {
       await ForumApi.removeGroupMember(group.id, nick);
       await loadGroups(group.id);
-      showToast('Участник удалён из беседы.');
+      showToast('Участник убран из беседы.');
     } catch (err) {
-      if (!handleUnauthorized(err)) setGroupChatError((err && err.message) || 'Не удалось удалить участника.');
+      if (!handleUnauthorized(err)) setGroupChatError((err && err.message) || 'Не удалось убрать участника.');
     }
   }
   async function handleDeleteGroup() {
     const group = activeGroup();
     if (!group) return;
-    if (!currentUser || (group.owner.toLowerCase() !== currentUser.nick.toLowerCase() && !isAdminUser(currentUser))) {
-      showToast('Удалить беседу может только владелец или администратор.', true);
-      return;
-    }
+    setGroupChatError('');
     try {
       await ForumApi.deleteGroup(group.id);
-      activeGroupId = '';
-      groupMessages = [];
-      groupMessagesSig = '';
-      await loadGroups();
       showToast('Беседа удалена.');
+      activeGroupId = '';
+      await loadGroups();
     } catch (err) {
       if (!handleUnauthorized(err)) setGroupChatError((err && err.message) || 'Не удалось удалить беседу.');
     }
   }
-  function handleGroupsClick(e) {
-    const btn = e.target.closest ? e.target.closest('button[data-action]') : null;
-    if (!btn) return;
-    const action = btn.getAttribute('data-action');
-    const id = btn.getAttribute('data-id');
-    if (action === 'open-group' && id) openGroup(id);
-    else if (action === 'remove-group-member') handleRemoveGroupMember(btn.getAttribute('data-nick'));
+  function updateGroupCounter() {
+    if (ui.groupCharCounter && ui.groupMessageInput) ui.groupCharCounter.textContent = ui.groupMessageInput.value.length + ' / ' + ForumApi.MAX_MESSAGE;
+  }
+  function handleGroupsListClick(e) {
+    const btn = e.target.closest ? e.target.closest('button[data-action="open-group"]') : null;
+    if (btn && btn.getAttribute('data-id')) openGroup(btn.getAttribute('data-id'));
+  }
+  function handleGroupMembersClick(e) {
+    const btn = e.target.closest ? e.target.closest('button[data-action="remove-member"]') : null;
+    if (btn && btn.getAttribute('data-nick')) handleRemoveGroupMember(btn.getAttribute('data-nick'));
   }
 
   /* ===== Админ-панель ===== */
   function setAdminError(text) { setError(ui.adminError, text); }
   function appStatusLabel(status) {
-    if (status === 'approved') return 'Одобрена';
+    if (status === 'accepted' || status === 'approved') return 'Принята';
     if (status === 'rejected') return 'Отклонена';
     return 'На рассмотрении';
   }
   function renderAdminUsers() {
     if (!ui.adminUsers) return;
     if (!currentUser || !isAdminUser(currentUser)) { ui.adminUsers.innerHTML = ''; return; }
+    if (!isTechAdminUser(currentUser)) {
+      ui.adminUsers.innerHTML = '<div class="f-list-empty">Назначать роли пользователям может только технический администратор — mifeks.</div>';
+      return;
+    }
     if (!adminUsersCache.length) {
       ui.adminUsers.innerHTML = '<div class="f-list-empty">Пользователей пока нет.</div>';
       return;
     }
+    const assignable = ForumApi.ROLES_ASSIGNABLE || ['admin', 'editor', 'moderator', 'writer', 'user'];
     ui.adminUsers.innerHTML = adminUsersCache.map(function (u) {
-      const protectedAdmin = ForumApi.isAdminNick(u.nick);
       const role = roleNorm(u.role, u.nick);
-      const options = [['user', 'Пользователь'], ['editor', 'Редактор'], ['admin', 'Админ']].map(function (pair) {
-        return '<option value="' + pair[0] + '"' + (role === pair[0] ? ' selected' : '') + '>' + pair[1] + '</option>';
+      const isTech = role === 'techadmin';
+      const options = assignable.map(function (r) {
+        return '<option value="' + r + '"' + (role === r ? ' selected' : '') + '>' + esc(roleLabel(r)) + '</option>';
       }).join('');
       return (
         '<div class="f-admin-row" data-nick="' + esc(u.nick) + '">' +
@@ -1499,9 +1547,11 @@
             (u.email ? '<span class="f-admin-email">' + esc(u.email) + '</span>' : '') +
           '</div>' +
           '<div class="f-admin-role-controls">' +
-            '<label class="f-sr-only" for="role-select-' + esc(u.nick) + '">Роль пользователя ' + esc(u.nick) + '</label>' +
-            '<select id="role-select-' + esc(u.nick) + '" class="f-role-select" data-nick="' + esc(u.nick) + '"' + (protectedAdmin ? ' disabled' : '') + '>' + options + '</select>' +
-            '<button type="button" class="f-btn f-btn-lime f-btn-sm" data-action="set-role" data-nick="' + esc(u.nick) + '"' + (protectedAdmin ? ' disabled title="Нельзя изменить роль администратора"' : '') + '>Применить</button>' +
+            (isTech
+              ? '<span class="f-list-state">роль закреплена</span>'
+              : '<label class="f-sr-only" for="role-select-' + esc(u.nick) + '">Роль пользователя ' + esc(u.nick) + '</label>' +
+                '<select id="role-select-' + esc(u.nick) + '" class="f-role-select" data-nick="' + esc(u.nick) + '">' + options + '</select>' +
+                '<button type="button" class="f-btn f-btn-lime f-btn-sm" data-action="set-role" data-nick="' + esc(u.nick) + '">Применить</button>') +
           '</div>' +
         '</div>'
       );
@@ -1509,31 +1559,12 @@
   }
   function renderAdminApplications() {
     if (!ui.adminApplications) return;
-    if (!currentUser || !isAdminUser(currentUser)) { ui.adminApplications.innerHTML = ''; return; }
+    if (!currentUser || !canModerateUser(currentUser)) { ui.adminApplications.innerHTML = ''; return; }
     if (!adminAppsCache.length) {
-      ui.adminApplications.innerHTML = '<div class="f-list-empty">Заявок пока нет.</div>';
+      ui.adminApplications.innerHTML = '<div class="f-list-empty">' + (applicationsLoaded ? 'Заявок пока нет.' : 'Загружаю заявки…') + '</div>';
       return;
     }
-    ui.adminApplications.innerHTML = adminAppsCache.map(function (a) {
-      const status = a.status || 'pending';
-      const decided = status !== 'pending';
-      const actions = decided
-        ? '<span class="f-app-status f-app-status-' + esc(status) + '">' + esc(appStatusLabel(status)) + '</span>' +
-          (a.decidedBy ? '<span class="f-list-state">Решение: ' + esc(a.decidedBy) + '</span>' : '')
-        : '<button type="button" class="f-btn f-btn-lime f-btn-sm" data-action="decide-app" data-id="' + esc(a.id) + '" data-decision="approve">Одобрить</button>' +
-          '<button type="button" class="f-btn f-btn-ghost f-btn-sm" data-action="decide-app" data-id="' + esc(a.id) + '" data-decision="reject">Отклонить</button>';
-      return (
-        '<div class="f-admin-app" data-id="' + esc(a.id) + '">' +
-          '<div class="f-admin-app-head">' +
-            '<strong>' + esc(a.title) + '</strong>' +
-            '<span class="f-app-status f-app-status-' + esc(status) + '">' + esc(appStatusLabel(status)) + '</span>' +
-          '</div>' +
-          '<p class="f-admin-app-meta">От ' + esc(a.nick) + ' · ' + esc(formatTime(a.createdAt)) + '</p>' +
-          '<p class="f-admin-app-text">' + esc(a.text) + '</p>' +
-          '<div class="f-list-actions">' + actions + '</div>' +
-        '</div>'
-      );
-    }).join('');
+    ui.adminApplications.innerHTML = adminAppsCache.map(function (a) { return applicationCardHtml(a, 'admin'); }).join('');
   }
   async function loadAdminPanel() {
     if (!currentUser || !isAdminUser(currentUser)) {
@@ -1543,22 +1574,31 @@
       renderAdminApplications();
       return;
     }
-    const rangeStartNick = currentUser.nick;
-    try {
-      const results = await Promise.all([ForumApi.adminUsers(), ForumApi.listApplications()]);
-      if (!currentUser || currentUser.nick !== rangeStartNick || !isAdminUser(currentUser)) return;
-      adminUsersCache = Array.isArray(results[0]) ? results[0] : [];
-      adminAppsCache = Array.isArray(results[1]) ? results[1] : [];
-      applicationsLoaded = true;
-      setAdminError('');
-      renderAdminUsers();
-      renderAdminApplications();
-    } catch (err) {
-      if (!handleUnauthorized(err)) setAdminError((err && err.message) || 'Не удалось загрузить админ-панель.');
+    const startNick = currentUser.nick;
+    if (isTechAdminUser(currentUser)) {
+      try {
+        const list = await ForumApi.adminUsers();
+        if (!currentUser || currentUser.nick !== startNick || !isAdminUser(currentUser)) return;
+        adminUsersCache = Array.isArray(list) ? list : [];
+        setAdminError('');
+      } catch (err) {
+        if (!handleUnauthorized(err)) {
+          adminUsersCache = [];
+          if (err && err.status === 403) setAdminError('Список пользователей доступен только техническому администратору.');
+          else setAdminError((err && err.message) || 'Не удалось загрузить пользователей.');
+        }
+      }
+    } else {
+      adminUsersCache = [];
     }
+    renderAdminUsers();
+    await loadApplicationsData(true);
   }
   async function handleSetRole(nick) {
-    if (!currentUser || !isAdminUser(currentUser)) return;
+    if (!currentUser || !isTechAdminUser(currentUser)) {
+      setAdminError('Назначать роли может только технический администратор.');
+      return;
+    }
     const row = ui.adminUsers.querySelector('.f-admin-row[data-nick="' + (window.CSS && CSS.escape ? CSS.escape(nick) : nick) + '"]');
     const select = row ? row.querySelector('.f-role-select') : null;
     if (!select) return;
@@ -1571,20 +1611,9 @@
         currentUser.role = res.role;
         updateUserUI();
       }
-      if (currentUser && isAdminUser(currentUser)) await loadAdminPanel();
-    } catch (err) {
-      if (!handleUnauthorized(err)) setAdminError((err && err.message) || 'Не удалось изменить роль.');
-    }
-  }
-  async function handleAdminDecision(appId, decision) {
-    if (!currentUser || !isAdminUser(currentUser)) return;
-    setAdminError('');
-    try {
-      await ForumApi.decideApplication({ id: appId, decision: decision });
-      showToast(decision === 'approve' || decision === 'approved' ? 'Заявка одобрена.' : 'Заявка отклонена.');
       await loadAdminPanel();
     } catch (err) {
-      if (!handleUnauthorized(err)) setAdminError((err && err.message) || 'Не удалось вынести решение по заявке.');
+      if (!handleUnauthorized(err)) setAdminError((err && err.message) || 'Не удалось изменить роль.');
     }
   }
   function handleAdminUsersClick(e) {
@@ -1592,13 +1621,6 @@
     if (!btn || btn.disabled) return;
     const nick = btn.getAttribute('data-nick');
     if (nick) handleSetRole(nick);
-  }
-  function handleAdminAppsClick(e) {
-    const btn = e.target.closest ? e.target.closest('button[data-action="decide-app"]') : null;
-    if (!btn) return;
-    const id = btn.getAttribute('data-id');
-    const decision = btn.getAttribute('data-decision');
-    if (id && decision) handleAdminDecision(id, decision);
   }
 
   /* ===== Гамбургер-меню ===== */
@@ -1666,36 +1688,57 @@
     });
     ui.branchForm.addEventListener('submit', submitBranch);
     ui.branchName.addEventListener('input', function () { setError(ui.branchError, ''); });
+    if (ui.branchDescription) ui.branchDescription.addEventListener('input', function () { setError(ui.branchError, ''); });
 
     ui.chatExpandBtn.addEventListener('click', function () { setChatFullscreen(!chatFullscreen); });
     ui.chatBackBtn.addEventListener('click', backToBranchesList);
 
     ui.applicationForm.addEventListener('submit', submitApplication);
-    ui.appTitle.addEventListener('input', function () { setError(ui.appError, ''); });
-    ui.appText.addEventListener('input', function () { setError(ui.appError, ''); });
-
-    ui.friendSearchBtn.addEventListener('click', searchUsers);
-    ui.friendSearch.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); searchUsers(); }
+    ['appContactType', 'appContact', 'appRoblox', 'appName', 'appAge', 'appWhy', 'appAbout'].forEach(function (key) {
+      if (ui[key]) ui[key].addEventListener('input', function () { setError(ui.appError, ''); });
+      if (ui[key] && ui[key].tagName === 'SELECT') ui[key].addEventListener('change', function () { setError(ui.appError, ''); });
     });
-    ui.friendsSection.addEventListener('click', handleFriendsClick);
+    if (ui.appManageList) ui.appManageList.addEventListener('click', handleApplicationListClick);
 
-    ui.groupsSection.addEventListener('click', handleGroupsClick);
+    ui.friendSearchBtn.addEventListener('click', doFriendSearch);
+    ui.friendSearch.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); doFriendSearch(); }
+    });
+    ui.friendSearch.addEventListener('input', function () { setFriendError(''); });
+    ui.friendSearchResults.addEventListener('click', function (e) {
+      const btn = e.target.closest ? e.target.closest('button[data-action]') : null;
+      if (!btn) return;
+      const action = btn.getAttribute('data-action');
+      const nick = btn.getAttribute('data-nick');
+      if (action && nick) handleFriendAction(action, nick);
+    });
+    ui.friendsList.addEventListener('click', function (e) {
+      const btn = e.target.closest ? e.target.closest('button[data-action]') : null;
+      if (!btn) return;
+      const action = btn.getAttribute('data-action');
+      const nick = btn.getAttribute('data-nick');
+      if (action && nick) handleFriendAction(action, nick);
+    });
+
+    ui.groupsList.addEventListener('click', handleGroupsListClick);
     ui.groupForm.addEventListener('submit', submitGroup);
     ui.groupName.addEventListener('input', function () { setGroupFormError(''); });
-    ui.groupPhoto.addEventListener('change', handleGroupPhotoChange);
-    ui.groupPhotoClear.addEventListener('click', function () { clearGroupDraftPhoto(); setGroupFormError(''); });
+    ui.groupMembers.addEventListener('input', function () { setGroupFormError(''); });
     ui.groupMessageInput.addEventListener('input', function () { updateGroupCounter(); setGroupChatError(''); });
     ui.groupSendBtn.addEventListener('click', submitGroupMessage);
     ui.groupMessageInput.addEventListener('keydown', function (e) {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); submitGroupMessage(); }
     });
+    if (ui.groupPhotoBtn) ui.groupPhotoBtn.addEventListener('click', function () { if (ui.groupPhotoInput) ui.groupPhotoInput.click(); });
+    if (ui.groupPhotoInput) ui.groupPhotoInput.addEventListener('change', handleGroupPhotoChange);
+    if (ui.groupPhotoClear) ui.groupPhotoClear.addEventListener('click', function () { clearGroupDraftPhoto(); setGroupChatError(''); });
     ui.groupBackBtn.addEventListener('click', backToGroupsList);
     ui.groupDeleteBtn.addEventListener('click', handleDeleteGroup);
     ui.groupMemberAddForm.addEventListener('submit', submitGroupMemberAdd);
+    ui.groupMembersList.addEventListener('click', handleGroupMembersClick);
 
     ui.adminUsers.addEventListener('click', handleAdminUsersClick);
-    ui.adminApplications.addEventListener('click', handleAdminAppsClick);
+    if (ui.adminApplications) ui.adminApplications.addEventListener('click', handleApplicationListClick);
 
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
@@ -1767,42 +1810,41 @@
     ui.branchList = $('branch-list');
     ui.branchForm = $('branch-form');
     ui.branchName = $('branch-name');
+    ui.branchDescription = $('branch-description');
     ui.branchSubmit = $('branch-submit');
     ui.branchError = $('branch-error');
     ui.branchHint = $('branch-hint');
 
     ui.applicationForm = $('application-form');
-    ui.appNick = $('app-nick');
-    ui.appTitle = $('app-title');
-    ui.appText = $('app-text');
+    ui.appContactType = $('app-contact-type');
+    ui.appContact = $('app-contact');
+    ui.appRoblox = $('app-roblox');
+    ui.appName = $('app-name');
+    ui.appAge = $('app-age');
+    ui.appWhy = $('app-why');
+    ui.appAbout = $('app-about');
     ui.appSubmit = $('app-submit');
     ui.appError = $('app-error');
+    ui.appManage = $('app-manage');
+    ui.appManageList = $('app-manage-list');
 
     ui.friendsSection = $('friends');
     ui.friendSearch = $('friend-search');
     ui.friendSearchBtn = $('friend-search-btn');
     ui.friendError = $('friend-error');
     ui.friendSearchResults = $('friend-search-results');
-    ui.friendRequests = $('friend-requests');
     ui.friendsList = $('friends-list');
-    ui.friendOutgoingWrap = $('friend-outgoing-wrap');
-    ui.friendOutgoing = $('friend-outgoing');
     ui.friendsHint = $('friends-hint');
 
     ui.groupsSection = $('groups');
-    ui.groupListWrap = $('group-list-wrap');
+    ui.groupsListWrap = $('group-list-wrap');
     ui.groupsList = $('groups-list');
     ui.groupForm = $('group-form');
     ui.groupName = $('group-name');
-    ui.groupPhoto = $('group-photo');
     ui.groupMembers = $('group-members');
-    ui.groupPhotoPreviewWrap = $('group-photo-preview-wrap');
-    ui.groupPhotoPreview = $('group-photo-preview');
-    ui.groupPhotoClear = $('group-photo-clear');
     ui.groupFormError = $('group-form-error');
     ui.groupSubmit = $('group-submit');
     ui.groupChat = $('group-chat');
-    ui.groupChatPhoto = $('group-chat-photo');
     ui.groupChatTitle = $('group-chat-title');
     ui.groupChatSub = $('group-chat-sub');
     ui.groupBackBtn = $('group-back-btn');
@@ -1812,6 +1854,11 @@
     ui.groupMessageInput = $('group-message-input');
     ui.groupSendBtn = $('group-send-btn');
     ui.groupCharCounter = $('group-char-counter');
+    ui.groupPhotoBtn = $('group-photo-btn');
+    ui.groupPhotoInput = $('group-photo-input');
+    ui.groupPhotoPreviewWrap = $('group-photo-preview-wrap');
+    ui.groupPhotoPreview = $('group-photo-preview');
+    ui.groupPhotoClear = $('group-photo-clear');
     ui.groupMembersList = $('group-members-list');
     ui.groupMemberAddForm = $('group-member-add-form');
     ui.groupMemberAdd = $('group-member-add');
