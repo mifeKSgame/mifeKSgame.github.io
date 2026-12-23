@@ -608,7 +608,7 @@
     const canDelete = canDeleteBranchUser(currentUser);
     const canCreate = canCreateBranchUser(currentUser);
     if (ui.branchForm) ui.branchForm.hidden = !canCreate;
-    if (ui.branchHint) ui.branchHint.hidden = !currentUser || canCreate;
+    if (ui.branchHint) ui.branchHint.hidden = canCreate;
     if (!branches.length) {
       ui.branchList.innerHTML = '<div class="f-empty f-empty-sm"><span>Веток пока нет.</span></div>';
       return;
