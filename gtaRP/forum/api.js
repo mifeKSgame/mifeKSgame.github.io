@@ -183,6 +183,8 @@ const ForumApi = (function () {
     if (status === 'approved') status = 'accepted';
     return {
       id: String(raw.id || ''),
+      nick: String(raw.nick || raw.author || ''),
+      author: String(raw.author || raw.nick || ''),
       contactType: String(raw.contactType || raw.contact_type || ''),
       contact: String(raw.contact || ''),
       robloxNick: String(raw.robloxNick || raw.roblox_nick || ''),
@@ -213,6 +215,7 @@ const ForumApi = (function () {
   function normalizeGroupMessage(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const nick = String(raw.nick || 'Гость').trim().slice(0, 40);
+    const status = String(raw.status || raw.photoStatus || 'approved');
     return {
       id: String(raw.id || makeId('gm')),
       groupId: String(raw.groupId || raw.group_id || ''),
@@ -220,6 +223,10 @@ const ForumApi = (function () {
       role: normalizeRole(raw.role, nick),
       text: String(raw.text || ''),
       photo: String(raw.photo || ''),
+      status,
+      photoStatus: status,
+      pending: status === 'pending',
+      photoHidden: !!raw.photoHidden,
       createdAt: String(raw.createdAt || raw.created_at || new Date().toISOString())
     };
   }
@@ -241,7 +248,8 @@ const ForumApi = (function () {
   }
   function apiUrl(path) { return String(API_BASE).replace(/\/+$/, '') + path; }
   function sessionExpiredError() {
-    const err = new Error('Сессия истекла — войди заново');
+    clearToken();
+    const err = new Error('Сессия окончена, войди заново');
     err.status = 401;
     return err;
   }
@@ -251,7 +259,7 @@ const ForumApi = (function () {
       const data = await res.clone().json();
       detail = data && (data.error || data.message) ? String(data.error || data.message) : '';
     } catch (e) {}
-    if (res.status === 401 && sessionAware) return sessionExpiredError();
+    if (res.status === 401 && sessionAware) { clearToken(); return sessionExpiredError(); }
     const err = new Error(detail || ('Ошибка сервера форума (' + res.status + ').'));
     err.status = res.status;
     return err;
@@ -545,6 +553,7 @@ const ForumApi = (function () {
     if (!API_BASE) return localChangePassword(oldPassword, newPassword, token);
     const data = await fetchApi('POST', '/auth/change-password', { oldPassword, newPassword },
       { auth: true, token: token || undefined });
+    if (data && data.token) setToken(data.token, getNick());
     return data && typeof data === 'object' ? data : { ok: true };
   }
 
@@ -739,40 +748,21 @@ const ForumApi = (function () {
   }
 
   /* ===== Заявки ===== */
-  const CONTACT_TYPES = ['discord', 'max', 'vk'];
   async function createApplication(input) {
-    const contactType = String((input && (input.contactType || input.contact_type)) || '').trim().toLowerCase();
-    const contact = String((input && input.contact) || '').trim();
-    const robloxNick = String((input && (input.robloxNick || input.roblox_nick)) || '').trim();
-    const name = String((input && input.name) || '').trim();
-    const age = Number(String((input && input.age) == null ? '' : input.age).trim());
     const why = String((input && input.why) || '').trim();
     const about = String((input && input.about) || '').trim();
-    if (CONTACT_TYPES.indexOf(contactType) < 0) throw new Error('Выбери способ связи: Discord, MAX или VK.');
-    if (!contact) throw new Error('Укажи контакт для связи.');
-    if (contact.length > 200) throw new Error('Контакт слишком длинный — максимум 200 символов.');
-    if (!robloxNick) throw new Error('Укажи ник в Roblox Studio.');
-    if (robloxNick.length > 60) throw new Error('Ник в Roblox Studio слишком длинный.');
-    if (!name) throw new Error('Укажи имя.');
-    if (name.length > 100) throw new Error('Имя слишком длинное.');
-    if (!isFinite(age) || Math.floor(age) !== age || age < 13 || age > 100) throw new Error('Возраст должен быть числом от 13 до 100 лет.');
     if (!why) throw new Error('Напиши, почему ты хочешь работать с нами.');
-    if (!about) throw new Error('Расскажи о себе.');
     if (why.length > 2000) throw new Error('Ответ слишком длинный — максимум 2000 символов.');
     if (about.length > 2000) throw new Error('Рассказ о себе слишком длинный — максимум 2000 символов.');
-    if (containsBad(contact) || containsBad(robloxNick) || containsBad(name) || containsBad(why) || containsBad(about)) {
-      throw new Error('Заявка содержит недопустимые слова.');
-    }
+    if (containsBad(why) || containsBad(about)) throw new Error('Заявка содержит недопустимые слова.');
     if (API_BASE) {
-      const data = await fetchApi('POST', '/applications', {
-        contact_type: contactType, contact: contact, roblox_nick: robloxNick,
-        name: name, age: age, why: why, about: about
-      }, { auth: false });
+      const data = await fetchApi('POST', '/applications', { why: why, about: about }, { auth: false });
       return normalizeApplication(data && data.application ? data.application : data);
     }
+    let author = '';
+    try { author = localActor().nick; } catch (e) {}
     const app = normalizeApplication({
-      id: makeId('a'), contact_type: contactType, contact, roblox_nick: robloxNick,
-      name, age, why, about, status: 'new', created_at: new Date().toISOString(), decided_by: ''
+      id: makeId('a'), nick: author, why, about, status: 'new', created_at: new Date().toISOString(), decided_by: ''
     });
     const list = readJsonArray(LOCAL_APPS_KEY);
     list.push(app);
@@ -788,6 +778,36 @@ const ForumApi = (function () {
     localRequireModerator();
     return readJsonArray(LOCAL_APPS_KEY).map(normalizeApplication).filter(Boolean)
       .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  }
+  async function listMyApplications() {
+    if (API_BASE) {
+      const data = await fetchApi('GET', '/applications/my', undefined, { auth: true });
+      return (data && Array.isArray(data.applications) ? data.applications : [])
+        .map(normalizeApplication).filter(Boolean);
+    }
+    const actor = localActor();
+    return readJsonArray(LOCAL_APPS_KEY).map(normalizeApplication).filter(Boolean)
+      .filter(a => String(a.nick).toLowerCase() === actor.nick.toLowerCase())
+      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  }
+  async function saveApplicationContact(input) {
+    const id = String((input && input.id) || '').trim();
+    const contact = String((input && input.contact) || '').trim();
+    if (!id) throw new Error('Не указана заявка.');
+    if (contact.length > 300) throw new Error('Контакт слишком длинный — максимум 300 символов.');
+    if (API_BASE) {
+      const data = await fetchApi('POST', '/applications/' + encodeURIComponent(id) + '/contact', { contact: contact }, { auth: true });
+      return normalizeApplication(data && data.application ? data.application : data);
+    }
+    const actor = localActor();
+    const list = readJsonArray(LOCAL_APPS_KEY);
+    const found = list.find(a => a.id === id);
+    if (!found) { const err = new Error('Заявка не найдена.'); err.status = 404; throw err; }
+    if (String(found.nick || '').toLowerCase() !== actor.nick.toLowerCase()) { const err = new Error('Контакт может оставить только автор заявки.'); err.status = 403; throw err; }
+    if (found.status !== 'accepted') { const err = new Error('Контакт можно оставить только по принятой заявке.'); err.status = 400; throw err; }
+    found.contact = contact;
+    writeJsonArray(LOCAL_APPS_KEY, list);
+    return normalizeApplication(found);
   }
   async function decideApplication(input) {
     const id = String((input && input.id) || '').trim();
@@ -1091,12 +1111,48 @@ const ForumApi = (function () {
     const group = localGroups().find(g => g.id === groupId);
     if (!group) { const err = new Error('Беседа не найдена.'); err.status = 404; throw err; }
     if (!localGroupHasMember(group, actor.nick)) { const err = new Error('Вы не участник этой беседы.'); err.status = 403; throw err; }
+    const status = photo ? 'pending' : 'approved';
     const msg = normalizeGroupMessage({ id: makeId('gm'), groupId, nick: actor.nick,
-      role: localRoleOfActor(actor), text: textRaw, photo: photo, createdAt: new Date().toISOString() });
-    const list = localGroupMessages();
+      role: localRoleOfActor(actor), text: textRaw, photo: photo, status: status, createdAt: new Date().toISOString() });
+    const list = localGroupMessagesRaw();
     list.push(msg);
     writeJsonArray(LOCAL_GROUP_MESSAGES_KEY, list);
     return msg;
+  }
+  function localGroupMessagesRaw() { return readJsonArray(LOCAL_GROUP_MESSAGES_KEY); }
+  async function listModerationPhotos() {
+    if (API_BASE) {
+      const data = await fetchApi('GET', '/moderation/photos', undefined, { auth: true });
+      const list = data && Array.isArray(data.photos) ? data.photos : [];
+      return list.map(function (p) {
+        return { id: String(p.id || ''), groupId: String(p.groupId || p.group_id || ''), nick: String(p.nick || ''),
+          text: String(p.text || ''), photo: String(p.photo || ''), createdAt: String(p.createdAt || p.created_at || '') };
+      });
+    }
+    localRequireModerator();
+    return localGroupMessagesRaw().filter(m => (m.status || m.photoStatus) === 'pending' && m.photo)
+      .map(m => ({ id: m.id, groupId: m.groupId, nick: m.nick, text: m.text, photo: m.photo, createdAt: m.createdAt }));
+  }
+  async function decideModerationPhoto(input) {
+    const id = String((input && input.id) || '').trim();
+    const raw = String((input && (input.status || input.decision)) || '').trim().toLowerCase();
+    let status = '';
+    if (['approved', 'approve', 'accept', 'accepted'].indexOf(raw) >= 0) status = 'approved';
+    else if (['rejected', 'reject'].indexOf(raw) >= 0) status = 'rejected';
+    if (!status) throw new Error('Статус решения должен быть approved или rejected.');
+    if (API_BASE) {
+      const data = await fetchApi('POST', '/moderation/photos/' + encodeURIComponent(id) + '/decide', { status: status }, { auth: true });
+      return data || { ok: true, id: id, status: status };
+    }
+    localRequireModerator();
+    const list = localGroupMessagesRaw();
+    const found = list.find(m => m.id === id);
+    if (!found) { const err = new Error('Сообщение с фото не найдено.'); err.status = 404; throw err; }
+    found.status = status;
+    found.photoStatus = status;
+    if (status === 'rejected') { found.photo = ''; }
+    writeJsonArray(LOCAL_GROUP_MESSAGES_KEY, list);
+    return { ok: true, id: id, status: status };
   }
 
   return {
@@ -1130,6 +1186,8 @@ const ForumApi = (function () {
     login,
     me,
     changePassword,
+    listModerationPhotos,
+    decideModerationPhoto,
     recover,
     listBranches,
     createBranch,
@@ -1142,6 +1200,8 @@ const ForumApi = (function () {
     setRole,
     createApplication,
     listApplications,
+    listMyApplications,
+    saveApplicationContact,
     decideApplication,
     searchUsers,
     listFriends,
