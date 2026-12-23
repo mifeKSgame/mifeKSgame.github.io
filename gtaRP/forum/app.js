@@ -52,6 +52,8 @@
 
   let adminUsersCache = [];
   let adminAppsCache = [];
+  let moderationPhotos = [];
+  let myApplications = [];
 
   const ui = {};
 
@@ -243,6 +245,8 @@
     applicationsLoaded = false;
     adminUsersCache = [];
     adminAppsCache = [];
+    moderationPhotos = [];
+    myApplications = [];
     clearGroupDraftPhoto();
     updateUserUI();
     renderMessages();
@@ -268,12 +272,17 @@
     clearReply();
     activeGroupId = '';
     groupMessages = [];
+    adminUsersCache = [];
+    adminAppsCache = [];
+    moderationPhotos = [];
+    myApplications = [];
+    applicationsLoaded = false;
     updateUserUI();
     renderMessages();
     renderFriendSearch();
     renderGroups();
     renderGroupChat();
-    showToast(err.message || 'Сессия истекла — войди заново', true);
+    showToast(err.message || 'Сессия окончена, войди заново', true);
     return true;
   }
   async function restoreSession() {
@@ -304,7 +313,7 @@
         currentUser = null;
         updateUserUI();
         renderMessages();
-        showToast('Сессия истекла — войди заново', true);
+        showToast('Сессия окончена, войди заново', true);
       } else {
         const cached = String(ForumApi.getNick() || '').trim();
         if (cached) {
@@ -338,7 +347,7 @@
     ui.rulesAccept.classList.toggle('is-accepted', accepted);
     ui.rulesAccept.setAttribute('aria-pressed', accepted ? 'true' : 'false');
     ui.rulesAccept.textContent = accepted ? 'Вы согласились с правилами ✓' : 'Согласен с правилами';
-    ui.rulesStatus.textContent = accepted ? 'Правила прочитаны · 8 пунктов' : 'Отметь, что прочитал правила.';
+    ui.rulesStatus.textContent = accepted ? 'Правила прочитаны · 9 пунктов' : 'Отметь, что прочитал правила.';
     ui.rulesStatus.classList.toggle('is-accepted', accepted);
     if (persist) {
       if (accepted) writeRaw(KEYS.rules, '1'); else removeRaw(KEYS.rules);
@@ -893,7 +902,7 @@
       await refreshMessages({ forceScroll: true });
       showToast('Сообщение отправлено.');
     } catch (err) {
-      if (handleUnauthorized(err)) setSendError(err.message || 'Сессия истекла — войди заново');
+      if (handleUnauthorized(err)) setSendError(err.message || 'Сессия окончена, войди заново');
       else setSendError((err && err.message) || 'Не удалось отправить сообщение. Попробуй ещё раз.');
     } finally {
       sending = false;
@@ -965,44 +974,82 @@
         '<button type="button" class="f-btn f-btn-ghost f-btn-sm" data-action="decide-app" data-id="' + esc(a.id) + '" data-decision="rejected">Отклонить</button>'
       : '<span class="f-app-status f-app-status-' + esc(status) + '">' + esc(appStatusLabel(status)) + '</span>' +
         (a.decidedBy ? '<span class="f-list-state">Решение: ' + esc(a.decidedBy) + '</span>' : '');
+    const contactLine = a.contact
+      ? '<p class="f-admin-app-meta">Контакт: ' + esc(a.contact) + '</p>'
+      : (status === 'accepted' ? '<p class="f-admin-app-meta">Контакт: автор ещё не оставил</p>' : '');
     return (
       '<div class="f-admin-app" data-id="' + esc(a.id) + '" data-app-card="' + esc(prefix) + '">' +
         '<div class="f-admin-app-head">' +
-          '<strong>' + esc(a.name || 'Без имени') + ', ' + esc(a.age || '—') + '</strong>' +
+          '<strong>Заявка от ' + esc(a.nick || 'гостя') + '</strong>' +
           '<span class="f-app-status f-app-status-' + esc(status) + '">' + esc(appStatusLabel(status)) + '</span>' +
         '</div>' +
-        '<p class="f-admin-app-meta">Roblox Studio: ' + esc(a.robloxNick || '—') + ' · ' + contactTypeLabel(a.contactType) + ': ' + esc(a.contact || '—') + '</p>' +
         '<p class="f-admin-app-text"><strong>Почему:</strong> ' + esc(a.why || '') + '</p>' +
-        '<p class="f-admin-app-text"><strong>О себе:</strong> ' + esc(a.about || '') + '</p>' +
+        (a.about ? '<p class="f-admin-app-text"><strong>О себе:</strong> ' + esc(a.about || '') + '</p>' : '') +
+        contactLine +
         '<p class="f-admin-app-meta">Отправлена: ' + esc(formatTime(a.createdAt)) + '</p>' +
         '<div class="f-list-actions">' + actions + '</div>' +
       '</div>'
     );
   }
+  function photoModerationCardHtml(p) {
+    return (
+      '<div class="f-admin-app f-photo-mod" data-id="' + esc(p.id) + '">' +
+        '<div class="f-admin-app-head">' +
+          '<strong>' + esc(p.nick || 'Участник') + '</strong>' +
+          '<span class="f-app-status f-app-status-new">На проверке</span>' +
+        '</div>' +
+        '<p class="f-admin-app-meta">Отправлено: ' + esc(formatTime(p.createdAt)) + '</p>' +
+        (p.text ? '<p class="f-admin-app-text">' + esc(p.text) + '</p>' : '') +
+        '<img class="f-mod-photo" src="' + esc(p.photo) + '" alt="Фото на проверке от ' + esc(p.nick) + '" />' +
+        '<div class="f-list-actions">' +
+          '<button type="button" class="f-btn f-btn-lime f-btn-sm" data-action="decide-photo" data-id="' + esc(p.id) + '" data-decision="approved">Одобрить</button>' +
+          '<button type="button" class="f-btn f-btn-ghost f-btn-sm" data-action="decide-photo" data-id="' + esc(p.id) + '" data-decision="rejected">Отклонить</button>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+  function renderPhotoModeration() {
+    if (!ui.photoModeration || !ui.photoModerationList) return;
+    const show = canModerateUser(currentUser);
+    ui.photoModeration.hidden = !show;
+    if (!show) { ui.photoModerationList.innerHTML = ''; return; }
+    if (!moderationPhotos.length) {
+      ui.photoModerationList.innerHTML = '<div class="f-list-empty">' + (applicationsLoaded ? 'Фото на проверке нет.' : 'Загружаю…') + '</div>';
+      return;
+    }
+    ui.photoModerationList.innerHTML = moderationPhotos.map(photoModerationCardHtml).join('');
+  }
   function renderAppManageList() {
     if (!ui.appManage || !ui.appManageList) return;
     const show = canModerateUser(currentUser);
     ui.appManage.hidden = !show;
-    if (!show) { ui.appManageList.innerHTML = ''; return; }
+    if (!show) { ui.appManageList.innerHTML = ''; renderPhotoModeration(); return; }
     if (!adminAppsCache.length) {
       ui.appManageList.innerHTML = '<div class="f-list-empty">' + (applicationsLoaded ? 'Заявок пока нет.' : 'Загружаю заявки…') + '</div>';
-      return;
+    } else {
+      ui.appManageList.innerHTML = adminAppsCache.map(function (a) { return applicationCardHtml(a, 'manage'); }).join('');
     }
-    ui.appManageList.innerHTML = adminAppsCache.map(function (a) { return applicationCardHtml(a, 'manage'); }).join('');
+    renderPhotoModeration();
   }
   async function loadApplicationsData(force) {
     if (!canModerateUser(currentUser)) {
       adminAppsCache = [];
+      moderationPhotos = [];
       applicationsLoaded = false;
       renderAppManageList();
+      renderPhotoModeration();
       if (ui.adminApplications) ui.adminApplications.innerHTML = '';
       return;
     }
     if (appsLoading) return;
     appsLoading = true;
     try {
-      const list = await ForumApi.listApplications();
-      adminAppsCache = Array.isArray(list) ? list : [];
+      const results = await Promise.all([
+        ForumApi.listApplications().catch(function () { return []; }),
+        ForumApi.listModerationPhotos().catch(function () { return []; })
+      ]);
+      adminAppsCache = Array.isArray(results[0]) ? results[0] : [];
+      moderationPhotos = Array.isArray(results[1]) ? results[1] : [];
       applicationsLoaded = true;
       setAdminError('');
     } catch (err) {
@@ -1014,52 +1061,97 @@
       appsLoading = false;
       renderAppManageList();
       renderAdminApplications();
+      renderPhotoModeration();
     }
   }
   function updateApplicationManageVisibility() {
     renderAppManageList();
-    if (canModerateUser(currentUser) && !applicationsLoaded) loadApplicationsData();
+    renderPhotoModeration();
+    if (canModerateUser(currentUser)) loadApplicationsData();
+    loadMyApplications();
+  }
+  async function loadMyApplications() {
+    if (!currentUser) {
+      myApplications = [];
+      renderMyApplications();
+      return;
+    }
+    try {
+      const list = await ForumApi.listMyApplications();
+      myApplications = Array.isArray(list) ? list : [];
+    } catch (err) {
+      if (!handleUnauthorized(err)) myApplications = [];
+    }
+    renderMyApplications();
+  }
+  function renderMyApplications() {
+    if (!ui.myApplications || !ui.myApplicationsList) return;
+    if (!currentUser) { ui.myApplications.hidden = true; ui.myApplicationsList.innerHTML = ''; return; }
+    ui.myApplications.hidden = false;
+    if (!myApplications.length) {
+      ui.myApplicationsList.innerHTML = '<div class="f-list-empty">У тебя пока нет заявок.</div>';
+      return;
+    }
+    ui.myApplicationsList.innerHTML = myApplications.map(function (a) {
+      const status = a.status || 'new';
+      let contactBlock = '';
+      if (status === 'accepted') {
+        contactBlock =
+          '<div class="f-my-contact">' +
+            '<p class="f-hint">Не указывайте здесь личные данные, если вам меньше 14 лет — контакт запросит администрация внутри форума</p>' +
+            '<div class="f-search-row">' +
+              '<label class="f-sr-only" for="my-app-contact-' + esc(a.id) + '">Оставьте контакт для связи (необязательно)</label>' +
+              '<input id="my-app-contact-' + esc(a.id) + '" type="text" maxlength="300" placeholder="Оставьте контакт для связи (необязательно)" value="' + esc(a.contact || '') + '" />' +
+              '<button type="button" class="f-btn f-btn-lime" data-action="save-contact" data-id="' + esc(a.id) + '">Сохранить контакт</button>' +
+            '</div>' +
+          '</div>';
+      }
+      return (
+        '<div class="f-admin-app" data-id="' + esc(a.id) + '">' +
+          '<div class="f-admin-app-head">' +
+            '<strong>Заявка от ' + esc(a.nick || currentUser.nick) + '</strong>' +
+            '<span class="f-app-status f-app-status-' + esc(status) + '">' + esc(appStatusLabel(status)) + '</span>' +
+          '</div>' +
+          '<p class="f-admin-app-text"><strong>Почему:</strong> ' + esc(a.why || '') + '</p>' +
+          (a.about ? '<p class="f-admin-app-text"><strong>О себе:</strong> ' + esc(a.about || '') + '</p>' : '') +
+          '<p class="f-admin-app-meta">Отправлена: ' + esc(formatTime(a.createdAt)) + '</p>' +
+          contactBlock +
+        '</div>'
+      );
+    }).join('');
+  }
+  async function handleSaveContact(appId) {
+    if (!currentUser) { requireLogin('Войди, чтобы оставить контакт.'); return; }
+    const input = $('my-app-contact-' + appId);
+    if (!input) return;
+    const contact = (input.value || '').trim();
+    if (contact.length > 300) { showToast('Контакт слишком длинный — максимум 300 символов.', true); return; }
+    try {
+      await ForumApi.saveApplicationContact({ id: appId, contact: contact });
+      showToast('Контакт сохранён — администрация увидит его в заявке.');
+      await loadMyApplications();
+    } catch (err) {
+      if (!handleUnauthorized(err)) showToast((err && err.message) || 'Не удалось сохранить контакт.', true);
+    }
   }
   async function submitApplication(e) {
     if (e) e.preventDefault();
     setAppError('');
-    const contactType = (ui.appContactType.value || '').trim().toLowerCase();
-    const contact = (ui.appContact.value || '').trim();
-    const robloxNick = (ui.appRoblox.value || '').trim();
-    const name = (ui.appName.value || '').trim();
-    const ageRaw = (ui.appAge.value || '').trim();
-    const age = Number(ageRaw);
     const why = (ui.appWhy.value || '').trim();
     const about = (ui.appAbout.value || '').trim();
-    if (['discord', 'max', 'vk'].indexOf(contactType) < 0) { setAppError('Выбери способ связи: Discord, MAX или VK.'); ui.appContactType.focus(); return; }
-    if (!contact) { setAppError('Укажи контакт для связи.'); ui.appContact.focus(); return; }
-    if (contact.length > 200) { setAppError('Контакт слишком длинный — максимум 200 символов.'); ui.appContact.focus(); return; }
-    if (!robloxNick) { setAppError('Укажи ник в Roblox Studio.'); ui.appRoblox.focus(); return; }
-    if (robloxNick.length > 60) { setAppError('Ник в Roblox Studio слишком длинный.'); ui.appRoblox.focus(); return; }
-    if (!name) { setAppError('Укажи имя.'); ui.appName.focus(); return; }
-    if (name.length > 100) { setAppError('Имя слишком длинное.'); ui.appName.focus(); return; }
-    if (!ageRaw || !isFinite(age) || Math.floor(age) !== age || age < 13 || age > 100) { setAppError('Возраст должен быть числом от 13 до 100 лет.'); ui.appAge.focus(); return; }
     if (!why) { setAppError('Напиши, почему ты хочешь работать с нами.'); ui.appWhy.focus(); return; }
-    if (!about) { setAppError('Расскажи о себе.'); ui.appAbout.focus(); return; }
     if (why.length > 2000 || about.length > 2000) { setAppError('Текст ответа слишком длинный — максимум 2000 символов.'); return; }
-    if (window.__RP_FILTER && [contact, robloxNick, name, why, about].some(function (v) { return window.__RP_FILTER.isBadText(v); })) {
+    if (window.__RP_FILTER && [why, about].some(function (v) { return window.__RP_FILTER.isBadText(v); })) {
       setAppError('Заявка содержит недопустимые слова.'); return;
     }
     ui.appSubmit.disabled = true;
     ui.appSubmit.textContent = 'Отправляю…';
     try {
-      await ForumApi.createApplication({
-        contactType: contactType, contact: contact, robloxNick: robloxNick,
-        name: name, age: age, why: why, about: about
-      });
-      ui.appContactType.value = '';
-      ui.appContact.value = '';
-      ui.appRoblox.value = '';
-      ui.appName.value = '';
-      ui.appAge.value = '';
+      await ForumApi.createApplication({ why: why, about: about });
       ui.appWhy.value = '';
       ui.appAbout.value = '';
       showToast('Заявка отправлена — её рассмотрит модератор или администрация.');
+      await loadMyApplications();
       if (canModerateUser(currentUser)) await loadApplicationsData(true);
     } catch (err) {
       if (!handleUnauthorized(err)) setAppError((err && err.message) || 'Не удалось отправить заявку. Попробуй ещё раз.');
@@ -1086,6 +1178,24 @@
     const id = btn.getAttribute('data-id');
     const decision = btn.getAttribute('data-decision');
     if (id && decision) handleApplicationDecision(id, decision);
+  }
+  async function handlePhotoModerationDecision(photoId, decision) {
+    if (!currentUser || !canModerateUser(currentUser)) { showToast('Модерация фото доступна модераторам, редакторам и администрации.', true); return; }
+    try {
+      await ForumApi.decideModerationPhoto({ id: photoId, status: decision });
+      showToast(decision === 'approved' ? 'Фото одобрено.' : 'Фото отклонено и скрыто.');
+      await loadApplicationsData(true);
+      if (activeGroupId) await loadGroupMessages(activeGroupId);
+    } catch (err) {
+      if (!handleUnauthorized(err)) showToast((err && err.message) || 'Не удалось вынести решение по фото.', true);
+    }
+  }
+  function handlePhotoModerationClick(e) {
+    const btn = e.target.closest ? e.target.closest('button[data-action="decide-photo"]') : null;
+    if (!btn) return;
+    const id = btn.getAttribute('data-id');
+    const decision = btn.getAttribute('data-decision');
+    if (id && decision) handlePhotoModerationDecision(id, decision);
   }
 
   /* ===== Друзья ===== */
@@ -1236,7 +1346,11 @@
     const own = currentUser && String(m.nick).toLowerCase() === currentUser.nick.toLowerCase();
     const role = roleNorm(m.role, m.nick);
     const badge = '<span class="f-msg-badge f-msg-badge-' + esc(role) + '">' + esc(roleLabel(role)) + '</span>';
+    const status = m.status || m.photoStatus || 'approved';
     const photo = m.photo ? '<img class="f-group-msg-photo" src="' + esc(m.photo) + '" alt="Фото в беседе от ' + esc(m.nick) + '" loading="lazy" />' : '';
+    const pendingMark = status === 'pending'
+      ? '<span class="f-msg-pending">' + (own ? 'Фото на проверке у модератора' : 'Фото на проверке') + '</span>'
+      : '';
     return (
       '<article class="f-msg' + (own ? ' own' : '') + (isVerifiedRole(role) ? ' is-editor' : '') + '" data-id="' + esc(m.id) + '">' +
         '<span class="f-msg-avatar" aria-hidden="true">' + esc(initialOf(m.nick)) + '</span>' +
@@ -1246,6 +1360,7 @@
             '<span class="f-msg-time">' + esc(formatTime(m.createdAt)) + '</span>' +
           '</div>' +
           (m.text ? '<p class="f-msg-text">' + esc(m.text) + '</p>' : '') +
+          pendingMark +
           photo +
         '</div>' +
       '</article>'
@@ -1353,6 +1468,7 @@
     if (ui.groupPhotoInput) ui.groupPhotoInput.value = '';
     if (ui.groupPhotoPreviewWrap) ui.groupPhotoPreviewWrap.hidden = true;
     if (ui.groupPhotoPreview) { ui.groupPhotoPreview.removeAttribute('src'); ui.groupPhotoPreview.hidden = true; }
+    if (ui.groupPhotoWarning) ui.groupPhotoWarning.hidden = true;
   }
   function fileToDataUrl(file) {
     return new Promise(function (resolve, reject) {
@@ -1400,6 +1516,7 @@
       groupDraftPhoto = dataUrl;
       if (ui.groupPhotoPreview) { ui.groupPhotoPreview.src = dataUrl; ui.groupPhotoPreview.hidden = false; }
       if (ui.groupPhotoPreviewWrap) ui.groupPhotoPreviewWrap.hidden = false;
+      if (ui.groupPhotoWarning) ui.groupPhotoWarning.hidden = false;
     } catch (err) {
       clearGroupDraftPhoto();
       setGroupChatError((err && err.message) || 'Не удалось подготовить фото.');
@@ -1444,10 +1561,12 @@
     ui.groupSendBtn.disabled = true;
     ui.groupSendBtn.textContent = 'Отправляю…';
     try {
-      await ForumApi.sendGroupMessage({ groupId: group.id, text: text, photo: groupDraftPhoto });
+      const hadPhoto = !!groupDraftPhoto;
+      const sent = await ForumApi.sendGroupMessage({ groupId: group.id, text: text, photo: groupDraftPhoto });
       ui.groupMessageInput.value = '';
       clearGroupDraftPhoto();
       updateGroupCounter();
+      if (hadPhoto && sent && (sent.status === 'pending' || sent.pending)) showToast('Фото отправлено на проверку');
       await loadGroupMessages(group.id);
     } catch (err) {
       if (!handleUnauthorized(err)) setGroupChatError((err && err.message) || 'Не удалось отправить сообщение.');
@@ -1694,11 +1813,15 @@
     ui.chatBackBtn.addEventListener('click', backToBranchesList);
 
     ui.applicationForm.addEventListener('submit', submitApplication);
-    ['appContactType', 'appContact', 'appRoblox', 'appName', 'appAge', 'appWhy', 'appAbout'].forEach(function (key) {
+    ['appWhy', 'appAbout'].forEach(function (key) {
       if (ui[key]) ui[key].addEventListener('input', function () { setError(ui.appError, ''); });
-      if (ui[key] && ui[key].tagName === 'SELECT') ui[key].addEventListener('change', function () { setError(ui.appError, ''); });
     });
     if (ui.appManageList) ui.appManageList.addEventListener('click', handleApplicationListClick);
+    if (ui.photoModerationList) ui.photoModerationList.addEventListener('click', handlePhotoModerationClick);
+    if (ui.myApplicationsList) ui.myApplicationsList.addEventListener('click', function (e) {
+      const btn = e.target.closest ? e.target.closest('button[data-action="save-contact"]') : null;
+      if (btn && btn.getAttribute('data-id')) handleSaveContact(btn.getAttribute('data-id'));
+    });
 
     ui.friendSearchBtn.addEventListener('click', doFriendSearch);
     ui.friendSearch.addEventListener('keydown', function (e) {
@@ -1816,17 +1939,16 @@
     ui.branchHint = $('branch-hint');
 
     ui.applicationForm = $('application-form');
-    ui.appContactType = $('app-contact-type');
-    ui.appContact = $('app-contact');
-    ui.appRoblox = $('app-roblox');
-    ui.appName = $('app-name');
-    ui.appAge = $('app-age');
     ui.appWhy = $('app-why');
     ui.appAbout = $('app-about');
     ui.appSubmit = $('app-submit');
     ui.appError = $('app-error');
     ui.appManage = $('app-manage');
     ui.appManageList = $('app-manage-list');
+    ui.photoModeration = $('photo-moderation');
+    ui.photoModerationList = $('photo-moderation-list');
+    ui.myApplications = $('my-applications');
+    ui.myApplicationsList = $('my-applications-list');
 
     ui.friendsSection = $('friends');
     ui.friendSearch = $('friend-search');
@@ -1859,6 +1981,7 @@
     ui.groupPhotoPreviewWrap = $('group-photo-preview-wrap');
     ui.groupPhotoPreview = $('group-photo-preview');
     ui.groupPhotoClear = $('group-photo-clear');
+    ui.groupPhotoWarning = $('group-photo-warning');
     ui.groupMembersList = $('group-members-list');
     ui.groupMemberAddForm = $('group-member-add-form');
     ui.groupMemberAdd = $('group-member-add');
