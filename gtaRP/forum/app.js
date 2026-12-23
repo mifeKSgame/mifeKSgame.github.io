@@ -6,9 +6,12 @@
     theme: 'forum_theme_v1',
     rules: 'forum_rules_v1'
   };
-  const COMMUNITY_SESSION_KEY = 'rp_session_v1';
-  const NICK_RE = /^[A-Za-zА-Яа-яЁё0-9_-]{2,20}$/;
+  const NICK_MIN = 2;
+  const NICK_MAX = 24;
+  const PASSWORD_MIN = 6;
+  const PASSWORD_MAX = 100;
   const POLL_MS = 4000;
+  const FORGOT_OK = 'Если такой ник есть и у него указана почта, восстановление придёт на неё';
   const EMOJI_TITLES = { '👍': 'Круто', '❤️': 'Нравится', '🔥': 'Огонь', '😂': 'Смешно' };
   const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   const VERIFIED_SVG =
@@ -24,6 +27,7 @@
   let replyTarget = null;
   let sending = false;
   let deleting = false;
+  let authMode = 'login';
   let lastMessagesSig = '';
   let toastTimer = null;
   let lastFocusedBeforeModal = null;
@@ -43,19 +47,19 @@
   function removeRaw(key) {
     try { window.localStorage.removeItem(key); } catch (e) {}
   }
-  function readJSON(key) {
-    const raw = readRaw(key);
-    if (!raw) return null;
-    try { return JSON.parse(raw); } catch (e) { return null; }
-  }
-  function canonicalNick(nick) {
-    const lower = String(nick || '').trim().toLowerCase();
-    const found = ForumApi.EDITOR_NICKS.find(function (n) { return n.toLowerCase() === lower; });
-    return found || String(nick || '').trim();
-  }
   function isEditorNick(nick) { return ForumApi.isEditorNick(nick); }
   function isEditorUser(user) { return !!(user && (user.role === 'editor' || isEditorNick(user.nick))); }
   function isEditorMessage(msg) { return !!(msg && (msg.role === 'editor' || isEditorNick(msg.nick))); }
+  function normalizeAuthUser(user) {
+    if (!user || !user.nick) return null;
+    const nick = String(user.nick).trim();
+    if (!nick) return null;
+    return {
+      nick: nick,
+      role: user.role === 'editor' || isEditorNick(nick) ? 'editor' : 'user',
+      email: String(user.email || '')
+    };
+  }
   function formatTime(value) {
     const d = new Date(value);
     if (isNaN(d.getTime())) return '';
@@ -77,7 +81,7 @@
     ui.toast.classList.toggle('is-error', !!isError);
     ui.toast.hidden = false;
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { ui.toast.hidden = true; }, 3400);
+    toastTimer = setTimeout(function () { ui.toast.hidden = true; }, 3600);
   }
   function showNotice(text) {
     if (!ui.notice) return;
@@ -89,46 +93,22 @@
     ui.notice.hidden = true;
     ui.notice.textContent = '';
   }
-  function setSendError(text) {
-    if (!ui.sendError) return;
+  function setError(el, text) {
+    if (!el) return;
     if (!text) {
-      ui.sendError.hidden = true;
-      ui.sendError.textContent = '';
+      el.hidden = true;
+      el.textContent = '';
       return;
     }
-    ui.sendError.textContent = text;
-    ui.sendError.hidden = false;
+    el.textContent = text;
+    el.hidden = false;
   }
-  function setLoginError(text) {
-    if (!ui.loginError) return;
-    if (!text) {
-      ui.loginError.hidden = true;
-      ui.loginError.textContent = '';
-      return;
-    }
-    ui.loginError.textContent = text;
-    ui.loginError.hidden = false;
-  }
+  function setSendError(text) { setError(ui.sendError, text); }
+  function setLoginError(text) { setError(ui.loginError, text); }
+  function setForgotError(text) { setError(ui.forgotError, text); }
+  function setPasswordError(text) { setError(ui.passwordError, text); }
 
-  /* ===== Сессия ===== */
-  function loadSession() {
-    const community = readJSON(COMMUNITY_SESSION_KEY);
-    if (community && community.role === 'editor' && isEditorNick(community.login)) {
-      return { nick: canonicalNick(community.login), role: 'editor', source: 'community' };
-    }
-    const saved = readJSON(KEYS.nick);
-    if (saved && saved.role === 'user' && typeof saved.nick === 'string') {
-      const nick = saved.nick.trim();
-      if (NICK_RE.test(nick) && !isEditorNick(nick)) {
-        return { nick: nick, role: 'user', source: 'forum' };
-      }
-    }
-    return null;
-  }
-  function saveSession(user) {
-    if (!user) { removeRaw(KEYS.nick); return; }
-    if (user.source === 'forum') writeRaw(KEYS.nick, JSON.stringify({ nick: user.nick, role: 'user' }));
-  }
+  /* ===== Сессия и аккаунт ===== */
   function updateUserUI() {
     const logged = !!currentUser;
     ui.loginOpen.hidden = logged;
@@ -145,29 +125,87 @@
     }
     ui.composerHint.hidden = logged;
     ui.input.placeholder = logged ? 'Написать в общий чат…' : 'Войди, чтобы написать сообщение…';
-    ui.chatTitle.textContent = logged ? 'Общий чат' : 'Общий чат';
   }
-  function setUser(user, persist) {
+  function applyAuthResult(data, welcomeText) {
+    const token = data && data.token;
+    const user = normalizeAuthUser(data && data.user);
+    if (!token || !user) throw new Error('Сервер вернул некорректный ответ.');
+    ForumApi.setToken(token, user.nick);
+    writeRaw(KEYS.nick, user.nick);
     currentUser = user;
-    if (persist) saveSession(user);
     updateUserUI();
+    closeLoginModal();
     renderMessages();
+    showToast(welcomeText || ('Добро пожаловать, ' + user.nick + '!'));
+    ui.input.focus();
   }
   function logout() {
     if (!currentUser) return;
-    if (currentUser.source === 'community') removeRaw(COMMUNITY_SESSION_KEY);
+    ForumApi.clearToken();
     removeRaw(KEYS.nick);
     currentUser = null;
     clearReply();
+    closePasswordModal();
     updateUserUI();
     renderMessages();
     showToast('Ты вышел из аккаунта.');
   }
   function requireLogin(message) {
     if (currentUser) return true;
-    showToast(message || 'Сначала войди на форум.', true);
-    openLoginModal();
+    showToast(message || 'Сначала войди или зарегистрируйся.', true);
+    openLoginModal('login');
     return false;
+  }
+  function handleUnauthorized(err) {
+    if (!err || err.status !== 401) return false;
+    ForumApi.clearToken();
+    removeRaw(KEYS.nick);
+    currentUser = null;
+    clearReply();
+    updateUserUI();
+    renderMessages();
+    showToast(err.message || 'Сессия истекла — войди заново', true);
+    return true;
+  }
+  async function restoreSession() {
+    const token = ForumApi.getToken();
+    if (!token) {
+      currentUser = null;
+      updateUserUI();
+      return;
+    }
+    try {
+      const data = await ForumApi.me(token);
+      const user = normalizeAuthUser(data && data.user ? data.user : data);
+      if (!user) throw new Error('Сервер вернул некорректный ответ.');
+      currentUser = user;
+      writeRaw(KEYS.nick, user.nick);
+      updateUserUI();
+      renderMessages();
+      if (isEditorUser(currentUser)) {
+        showToast('Редактор ' + currentUser.nick + ' на связи — галочка активна.');
+      }
+    } catch (err) {
+      if (err && err.status === 401) {
+        ForumApi.clearToken();
+        removeRaw(KEYS.nick);
+        currentUser = null;
+        updateUserUI();
+        renderMessages();
+        showToast('Сессия истекла — войди заново', true);
+      } else {
+        const cached = String(ForumApi.getNick() || '').trim();
+        if (cached) {
+          currentUser = { nick: cached, role: isEditorNick(cached) ? 'editor' : 'user', email: '' };
+          writeRaw(KEYS.nick, cached);
+        } else {
+          currentUser = null;
+        }
+        updateUserUI();
+        renderMessages();
+        showNotice((err && err.message) || 'Не удалось проверить сессию. Попробуй обновить страницу позже.');
+      }
+    }
   }
 
   /* ===== Тема ===== */
@@ -195,57 +233,257 @@
     }
   }
 
-  /* ===== Модальное окно входа ===== */
-  function openLoginModal() {
+  /* ===== Модальное окно входа / регистрации ===== */
+  function updateAuthSubmitLabel() {
+    ui.loginSubmit.textContent = authMode === 'register' ? 'Зарегистрироваться' : 'Войти';
+    ui.forgotSubmit.textContent = 'Восстановить';
+  }
+  function setAuthMode(mode) {
+    authMode = mode === 'register' ? 'register' : 'login';
+    const isRegister = authMode === 'register';
+    ui.authTabLogin.classList.toggle('is-active', !isRegister);
+    ui.authTabRegister.classList.toggle('is-active', isRegister);
+    ui.authTabLogin.setAttribute('aria-selected', !isRegister ? 'true' : 'false');
+    ui.authTabRegister.setAttribute('aria-selected', isRegister ? 'true' : 'false');
+    ui.authTabLogin.setAttribute('aria-pressed', !isRegister ? 'true' : 'false');
+    ui.authTabRegister.setAttribute('aria-pressed', isRegister ? 'true' : 'false');
+    ui.registerFields.hidden = !isRegister;
+    ui.loginLabel.textContent = isRegister ? 'Регистрация' : 'Вход на форум';
+    ui.loginTitle.textContent = isRegister ? 'Регистрация' : 'Вход на форум';
+    ui.loginLead.textContent = isRegister
+      ? 'Придумай ник и пароль. E-mail можно указать для восстановления доступа — он не обязателен.'
+      : 'Войди под своим ником и паролем — аккаунт защищает ник от чужих сообщений.';
+    ui.loginHint.textContent = '2–24 символа: буквы, цифры, «_» и «-».';
+    ui.loginHint.classList.remove('is-error');
+    ui.loginPassword.setAttribute('autocomplete', isRegister ? 'new-password' : 'current-password');
+    ui.loginPassword2.required = isRegister;
+    ui.tabs.hidden = false;
+    ui.loginForm.hidden = false;
+    ui.forgotOpen.hidden = false;
+    ui.forgotForm.hidden = true;
+    updateAuthSubmitLabel();
+    setLoginError('');
+    setForgotError('');
+    setError(ui.forgotSuccess, '');
+  }
+  function openLoginModal(mode) {
     if (currentUser) return;
     lastFocusedBeforeModal = document.activeElement;
-    setLoginError('');
-    ui.loginHint.textContent = '2–20 символов: буквы, цифры, «_» и «-».';
-    ui.loginHint.classList.remove('is-error');
+    ui.loginNick.value = '';
+    ui.loginPassword.value = '';
+    ui.loginPassword2.value = '';
+    ui.loginEmail.value = '';
+    setAuthMode(mode || 'login');
     ui.loginModal.hidden = false;
+    ui.passwordModal.hidden = true;
     document.body.style.overflow = 'hidden';
     requestAnimationFrame(function () { ui.loginNick.focus(); });
   }
   function closeLoginModal() {
+    if (ui.loginModal.hidden) return;
     ui.loginModal.hidden = true;
-    document.body.style.overflow = '';
+    ui.loginPassword.value = '';
+    ui.loginPassword2.value = '';
+    ui.loginEmail.value = '';
     setLoginError('');
+    setForgotError('');
+    setError(ui.forgotSuccess, '');
+    if (!ui.passwordModal.hidden) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+      if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') {
+        lastFocusedBeforeModal.focus();
+      }
+      lastFocusedBeforeModal = null;
+    }
+  }
+  function showForgotForm() {
+    ui.tabs.hidden = true;
+    ui.loginForm.hidden = true;
+    ui.forgotOpen.hidden = true;
+    ui.forgotForm.hidden = false;
+    ui.loginLabel.textContent = 'Восстановление доступа';
+    ui.loginTitle.textContent = 'Забыли пароль?';
+    ui.loginLead.textContent = 'Укажи ник — если у аккаунта есть почта, восстановление придёт на неё.';
+    setLoginError('');
+    setForgotError('');
+    setError(ui.forgotSuccess, '');
+    ui.forgotNick.value = ui.loginNick.value.trim();
+    requestAnimationFrame(function () { ui.forgotNick.focus(); });
+  }
+  function backToLogin() {
+    setAuthMode(authMode);
+    setForgotError('');
+    setError(ui.forgotSuccess, '');
+    requestAnimationFrame(function () { ui.loginNick.focus(); });
+  }
+  async function submitAuth(e) {
+    if (e) e.preventDefault();
+    setLoginError('');
+    const nick = ui.loginNick.value.trim();
+    const password = ui.loginPassword.value;
+    if (!nick) {
+      setLoginError('Введи ник.');
+      ui.loginNick.focus();
+      return;
+    }
+    if (nick.length < NICK_MIN || nick.length > NICK_MAX) {
+      setLoginError('Ник должен быть от 2 до 24 символов.');
+      ui.loginNick.focus();
+      return;
+    }
+    if (window.__RP_FILTER && window.__RP_FILTER.isBadText(nick)) {
+      setLoginError('Ник содержит недопустимые слова.');
+      ui.loginNick.focus();
+      return;
+    }
+    if (!password) {
+      setLoginError('Введи пароль.');
+      ui.loginPassword.focus();
+      return;
+    }
+    if (authMode === 'register') {
+      if (password.length < PASSWORD_MIN || password.length > PASSWORD_MAX) {
+        setLoginError('Пароль должен быть от 6 до 100 символов.');
+        ui.loginPassword.focus();
+        return;
+      }
+      if (ui.loginPassword2.value !== password) {
+        setLoginError('Пароли не совпадают.');
+        ui.loginPassword2.focus();
+        return;
+      }
+      const email = ui.loginEmail.value.trim();
+      if (email && (email.indexOf('@') < 0 || email.indexOf('.') < 0 || email.indexOf(' ') >= 0)) {
+        setLoginError('Некорректный e-mail.');
+        ui.loginEmail.focus();
+        return;
+      }
+    }
+    ui.loginSubmit.disabled = true;
+    ui.loginSubmit.textContent = authMode === 'register' ? 'Регистрирую…' : 'Вхожу…';
+    try {
+      if (authMode === 'register') {
+        const data = await ForumApi.register({ nick: nick, password: password, email: ui.loginEmail.value.trim() });
+        applyAuthResult(data, 'Аккаунт создан — добро пожаловать, ' + data.user.nick + '!');
+      } else {
+        const data = await ForumApi.login({ nick: nick, password: password });
+        applyAuthResult(data, 'Добро пожаловать, ' + data.user.nick + '!');
+      }
+    } catch (err) {
+      let msg = (err && err.message) || 'Не удалось выполнить вход. Попробуй ещё раз.';
+      if (authMode === 'login' && err && err.status === 401) {
+        msg = 'Неверный ник или пароль';
+      }
+      setLoginError(msg);
+      if (authMode === 'login' && err && err.status === 401) ui.loginPassword.focus();
+    } finally {
+      ui.loginSubmit.disabled = false;
+      updateAuthSubmitLabel();
+    }
+  }
+  async function submitForgot(e) {
+    if (e) e.preventDefault();
+    setForgotError('');
+    setError(ui.forgotSuccess, '');
+    const nick = ui.forgotNick.value.trim();
+    if (!nick) {
+      setForgotError('Введи ник.');
+      ui.forgotNick.focus();
+      return;
+    }
+    ui.forgotSubmit.disabled = true;
+    ui.forgotSubmit.textContent = 'Отправляю…';
+    try {
+      await ForumApi.recover({ nick: nick });
+      setForgotError('');
+      ui.forgotSuccess.textContent = FORGOT_OK;
+      ui.forgotSuccess.hidden = false;
+    } catch (err) {
+      setForgotError((err && err.message) || 'Не удалось отправить запрос. Попробуй ещё раз.');
+    } finally {
+      ui.forgotSubmit.disabled = false;
+      ui.forgotSubmit.textContent = 'Восстановить';
+    }
+  }
+
+  /* ===== Смена пароля ===== */
+  function openPasswordModal() {
+    if (!currentUser) {
+      openLoginModal('login');
+      return;
+    }
+    lastFocusedBeforeModal = document.activeElement;
+    ui.oldPassword.value = '';
+    ui.newPassword.value = '';
+    ui.newPassword2.value = '';
+    setPasswordError('');
+    ui.passwordModal.hidden = false;
+    ui.loginModal.hidden = true;
+    document.body.style.overflow = 'hidden';
+    requestAnimationFrame(function () { ui.oldPassword.focus(); });
+  }
+  function closePasswordModal() {
+    if (ui.passwordModal.hidden) return;
+    ui.passwordModal.hidden = true;
+    ui.oldPassword.value = '';
+    ui.newPassword.value = '';
+    ui.newPassword2.value = '';
+    setPasswordError('');
+    if (!ui.loginModal.hidden) {
+      document.body.style.overflow = 'hidden';
+      return;
+    }
+    document.body.style.overflow = '';
     if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') {
       lastFocusedBeforeModal.focus();
     }
     lastFocusedBeforeModal = null;
   }
-  function submitLogin(e) {
+  async function submitChangePassword(e) {
     if (e) e.preventDefault();
-    setLoginError('');
-    const raw = ui.loginNick.value.trim();
-    if (!raw) {
-      setLoginError('Введи ник — он будет виден в чате.');
-      ui.loginNick.focus();
+    setPasswordError('');
+    if (!currentUser) {
+      closePasswordModal();
+      openLoginModal('login');
       return;
     }
-    if (!NICK_RE.test(raw)) {
-      setLoginError('Ник: 2–20 символов, буквы, цифры, «_» или «-», без пробелов.');
-      ui.loginNick.focus();
+    const oldPassword = ui.oldPassword.value;
+    const newPassword = ui.newPassword.value;
+    const newPassword2 = ui.newPassword2.value;
+    if (!oldPassword) {
+      setPasswordError('Введи старый пароль.');
+      ui.oldPassword.focus();
       return;
     }
-    if (isEditorNick(raw)) {
-      setLoginError('Ник «' + raw + '» зарезервирован для редактора — выбери другой ник.');
-      ui.loginHint.textContent = 'Редакторы mifeks и grishanius входят через служебный вход на странице сообщества.';
-      ui.loginHint.classList.add('is-error');
-      ui.loginNick.focus();
+    if (newPassword.length < PASSWORD_MIN || newPassword.length > PASSWORD_MAX) {
+      setPasswordError('Пароль должен быть от 6 до 100 символов.');
+      ui.newPassword.focus();
       return;
     }
-    if (window.__RP_FILTER && window.__RP_FILTER.isBadText(raw)) {
-      setLoginError('Ник содержит недопустимые слова — выбери другой.');
-      ui.loginNick.focus();
+    if (newPassword !== newPassword2) {
+      setPasswordError('Пароли не совпадают.');
+      ui.newPassword2.focus();
       return;
     }
-    const user = { nick: raw, role: 'user', source: 'forum' };
-    setUser(user, true);
-    closeLoginModal();
-    showToast('Добро пожаловать, ' + raw + '! Теперь можно писать в чат.');
-    ui.input.focus();
+    ui.passwordSubmit.disabled = true;
+    ui.passwordSubmit.textContent = 'Меняю…';
+    try {
+      await ForumApi.changePassword({ oldPassword: oldPassword, newPassword: newPassword });
+      closePasswordModal();
+      showToast('Пароль изменён.');
+    } catch (err) {
+      if (err && err.status === 401) {
+        closePasswordModal();
+        handleUnauthorized(err);
+      } else {
+        setPasswordError((err && err.message) || 'Не удалось сменить пароль. Попробуй ещё раз.');
+      }
+    } finally {
+      ui.passwordSubmit.disabled = false;
+      ui.passwordSubmit.textContent = 'Сменить пароль';
+    }
   }
 
   /* ===== Ответы и ввод ===== */
@@ -419,7 +657,11 @@
       await refreshMessages({ forceScroll: true });
       showToast('Сообщение отправлено.');
     } catch (err) {
-      setSendError((err && err.message) || 'Не удалось отправить сообщение. Попробуй ещё раз.');
+      if (handleUnauthorized(err)) {
+        setSendError(err.message || 'Сессия истекла — войди заново');
+      } else {
+        setSendError((err && err.message) || 'Не удалось отправить сообщение. Попробуй ещё раз.');
+      }
     } finally {
       sending = false;
       ui.sendBtn.disabled = false;
@@ -433,7 +675,9 @@
       await ForumApi.react({ messageId: messageId, emoji: emoji, nick: currentUser.nick });
       await refreshMessages({ silent: true });
     } catch (err) {
-      showToast((err && err.message) || 'Не удалось поставить реакцию.', true);
+      if (!handleUnauthorized(err)) {
+        showToast((err && err.message) || 'Не удалось поставить реакцию.', true);
+      }
     }
   }
 
@@ -453,7 +697,9 @@
       await refreshMessages();
       showToast('Сообщение удалено.');
     } catch (err) {
-      showToast((err && err.message) || 'Не удалось удалить сообщение.', true);
+      if (!handleUnauthorized(err)) {
+        showToast((err && err.message) || 'Не удалось удалить сообщение.', true);
+      }
     } finally {
       deleting = false;
     }
@@ -489,23 +735,42 @@
       showToast(next ? 'Спасибо! Правила приняты.' : 'Отметка о прочтении снята.');
     });
 
-    ui.loginOpen.addEventListener('click', openLoginModal);
+    ui.loginOpen.addEventListener('click', function () { openLoginModal('login'); });
     ui.loginClose.addEventListener('click', closeLoginModal);
     ui.loginModal.addEventListener('click', function (e) {
       if (e.target === ui.loginModal) closeLoginModal();
     });
-    ui.loginForm.addEventListener('submit', submitLogin);
-    ui.loginNick.addEventListener('input', function () {
-      setLoginError('');
-      ui.loginHint.textContent = '2–20 символов: буквы, цифры, «_» и «-».';
-      ui.loginHint.classList.remove('is-error');
-      ui.loginHint.hidden = false;
+    ui.authTabLogin.addEventListener('click', function () { setAuthMode('login'); });
+    ui.authTabRegister.addEventListener('click', function () { setAuthMode('register'); });
+    ui.loginForm.addEventListener('submit', submitAuth);
+    ui.loginNick.addEventListener('input', function () { setLoginError(''); });
+    ui.loginPassword.addEventListener('input', function () { setLoginError(''); });
+    ui.loginPassword2.addEventListener('input', function () { setLoginError(''); });
+    ui.loginEmail.addEventListener('input', function () { setLoginError(''); });
+    ui.forgotOpen.addEventListener('click', showForgotForm);
+    ui.forgotBack.addEventListener('click', backToLogin);
+    ui.forgotForm.addEventListener('submit', submitForgot);
+    ui.forgotNick.addEventListener('input', function () {
+      setForgotError('');
+      setError(ui.forgotSuccess, '');
     });
+
+    ui.changePasswordBtn.addEventListener('click', openPasswordModal);
+    ui.passwordClose.addEventListener('click', closePasswordModal);
+    ui.passwordModal.addEventListener('click', function (e) {
+      if (e.target === ui.passwordModal) closePasswordModal();
+    });
+    ui.passwordForm.addEventListener('submit', submitChangePassword);
+    ui.oldPassword.addEventListener('input', function () { setPasswordError(''); });
+    ui.newPassword.addEventListener('input', function () { setPasswordError(''); });
+    ui.newPassword2.addEventListener('input', function () { setPasswordError(''); });
+
     ui.logoutBtn.addEventListener('click', logout);
 
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && !ui.loginModal.hidden) {
-        closeLoginModal();
+      if (e.key === 'Escape') {
+        if (!ui.passwordModal.hidden) closePasswordModal();
+        else if (!ui.loginModal.hidden) closeLoginModal();
       }
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && document.activeElement === ui.input) {
         e.preventDefault();
@@ -539,6 +804,7 @@
     ui.userName = $('user-name');
     ui.userAvatar = $('user-avatar');
     ui.userVerified = $('user-verified');
+    ui.changePasswordBtn = $('change-password-btn');
     ui.logoutBtn = $('logout-btn');
     ui.chatTitle = $('chat-title');
     ui.onlineCount = $('online-count');
@@ -555,12 +821,41 @@
     ui.composerHint = $('composer-hint');
     ui.rulesAccept = $('rules-accept');
     ui.rulesStatus = $('rules-status');
+
     ui.loginModal = $('login-modal');
     ui.loginClose = $('login-close');
+    ui.loginLabel = $('login-label');
+    ui.loginTitle = $('login-title');
+    ui.loginLead = $('login-lead');
+    ui.tabs = document.querySelector('.f-auth-tabs');
+    ui.authTabLogin = $('auth-tab-login');
+    ui.authTabRegister = $('auth-tab-register');
     ui.loginForm = $('login-form');
     ui.loginNick = $('login-nick');
+    ui.loginPassword = $('login-password');
+    ui.loginPassword2 = $('login-password2');
+    ui.loginEmail = $('login-email');
+    ui.registerFields = $('register-fields');
     ui.loginHint = $('login-hint');
     ui.loginError = $('login-error');
+    ui.loginSubmit = $('login-submit');
+    ui.forgotOpen = $('forgot-open');
+    ui.forgotForm = $('forgot-form');
+    ui.forgotNick = $('forgot-nick');
+    ui.forgotError = $('forgot-error');
+    ui.forgotSuccess = $('forgot-success');
+    ui.forgotSubmit = $('forgot-submit');
+    ui.forgotBack = $('forgot-back');
+
+    ui.passwordModal = $('password-modal');
+    ui.passwordClose = $('password-close');
+    ui.passwordForm = $('password-form');
+    ui.oldPassword = $('old-password');
+    ui.newPassword = $('new-password');
+    ui.newPassword2 = $('new-password2');
+    ui.passwordError = $('password-error');
+    ui.passwordSubmit = $('password-submit');
+
     ui.toast = $('toast');
   }
 
@@ -568,15 +863,12 @@
     cacheDom();
     applyTheme(readRaw(KEYS.theme) === 'light' ? 'light' : 'dark', false);
     applyRules(readRaw(KEYS.rules) === '1', false);
-    currentUser = loadSession();
     updateUserUI();
     updateCounter();
     updateReplyPreview();
     bindEvents();
+    restoreSession();
     refreshMessages({ forceScroll: true });
-    if (currentUser && isEditorUser(currentUser)) {
-      showToast('Редактор ' + currentUser.nick + ' на связи — галочка активна.');
-    }
   }
 
   init();
