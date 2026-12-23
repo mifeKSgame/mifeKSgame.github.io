@@ -2013,3 +2013,163 @@ body.is-chat-fullscreen {
     padding: 8px 10px;
   }
 }
+
+/* ===== Роли (6 ролей), заявки, друзья, фото в беседах ===== */
+.f-role-badge[data-role="techadmin"],
+.f-msg-badge-techadmin {
+  border-color: rgba(201, 249, 90, 0.55);
+  background: rgba(201, 249, 90, 0.16);
+  color: var(--lime);
+}
+.f-role-badge[data-role="moderator"],
+.f-msg-badge-moderator {
+  border-color: rgba(180, 140, 255, 0.45);
+  background: rgba(180, 140, 255, 0.14);
+  color: #c9b3ff;
+}
+.f-role-badge[data-role="writer"],
+.f-msg-badge-writer {
+  border-color: rgba(255, 196, 74, 0.45);
+  background: rgba(255, 196, 74, 0.14);
+  color: #ffd27a;
+}
+.f-role-badge[data-role="techadmin"] {
+  color: var(--lime);
+}
+.f-branch-form {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  margin-bottom: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 13px;
+  background: var(--surface-3);
+}
+.f-branch-desc {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.f-app-manage-block,
+.f-manage-block {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-soft);
+}
+.f-admin-app {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--surface-3);
+}
+.f-admin-app-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.f-admin-app-meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.f-admin-app-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.f-app-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.f-app-status-new {
+  border-color: rgba(255, 196, 74, 0.45);
+  background: rgba(255, 196, 74, 0.14);
+  color: #ffd27a;
+}
+.f-app-status-accepted {
+  border-color: rgba(201, 249, 90, 0.45);
+  background: rgba(201, 249, 90, 0.14);
+  color: var(--lime);
+}
+.f-app-status-rejected {
+  border-color: rgba(255, 107, 74, 0.45);
+  background: rgba(255, 107, 74, 0.14);
+  color: var(--coral);
+}
+.f-role-select {
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.f-group-item {
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+.f-group-item:hover,
+.f-group-item:focus-visible {
+  border-color: var(--lime);
+  background: var(--surface-2);
+}
+.f-group-msg-photo {
+  display: block;
+  max-width: min(100%, 260px);
+  max-height: 320px;
+  margin-top: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  object-fit: contain;
+  background: var(--surface-2);
+}
+.f-group-photo-preview {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 10px 12px 0;
+}
+.f-group-photo-preview img {
+  max-width: 140px;
+  max-height: 100px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  object-fit: cover;
+}
+.f-group-composer .f-composer-row {
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.f-friend-results {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.f-friend-results:empty {
+  display: none;
+}
