@@ -63,10 +63,11 @@ const FILTER_GAP = '[\\s.*@_\\-`\'|]{0,4}';
 const FILTER_BEFORE = '(?<![а-яёa-z0-9])';
 const FILTER_AFTER = '(?![а-яёa-z0-9])';
 function filterWord(word, optionalIndexes) {
-  return Array.from(word).map((ch, i) => {
+  const chars = Array.from(word);
+  return chars.map((ch, i) => {
     const cls = FILTER_CLASSES[ch] || ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const opt = optionalIndexes && optionalIndexes.indexOf(i) >= 0 ? '?' : '';
-    return cls + opt;
+    const canOmit = optionalIndexes && optionalIndexes.indexOf(i) >= 0 && i < chars.length - 1;
+    return cls + (canOmit ? '?' : '');
   }).join(FILTER_GAP);
 }
 function filterLatin(word) {
