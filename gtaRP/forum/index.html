@@ -7,7 +7,7 @@
     <title>Форум — mifeKSgame</title>
     <meta
       name="description"
-      content="Форум сообщества «Свободный Город»: правила, общий чат, реакции и ответы. Аккаунт с паролем и e-mail для восстановления."
+      content="Форум сообщества «Свободный Город»: правила, ветки общего чата, заявки, друзья, беседы, реакции и ответы. Аккаунт с паролем и e-mail для восстановления."
     />
     <link
       rel="icon"
@@ -37,10 +37,28 @@
         <nav class="f-nav" aria-label="Навигация форума">
           <a href="#rules">Правила</a>
           <a href="#chat">Общий чат</a>
+          <a href="#branches">Ветки</a>
+          <a href="#applications">Заявки</a>
+          <a href="#friends">Друзья</a>
+          <a href="#groups">Беседы</a>
+          <a href="#admin-panel" data-admin-only hidden>Админ-панель</a>
           <a href="https://mifeksgame.github.io/">На сайт</a>
         </nav>
 
         <div class="f-header-actions">
+          <button
+            type="button"
+            class="f-burger"
+            id="burger-btn"
+            aria-label="Открыть меню навигации"
+            aria-expanded="false"
+            aria-controls="burger-menu"
+          >
+            <span aria-hidden="true"></span>
+            <span aria-hidden="true"></span>
+            <span aria-hidden="true"></span>
+          </button>
+
           <div class="f-theme" role="group" aria-label="Тема оформления">
             <button type="button" data-theme-set="dark" aria-pressed="true">Тёмная</button>
             <button type="button" data-theme-set="light" aria-pressed="false">Светлая</button>
@@ -49,6 +67,7 @@
           <div class="f-user" id="user-chip" hidden>
             <span class="f-user-avatar" id="user-avatar" aria-hidden="true">?</span>
             <span class="f-user-name" id="user-name">Ник</span>
+            <span class="f-role-badge" id="user-role">Пользователь</span>
             <span class="f-verified" id="user-verified" title="Редактор сообщества" hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 2.2 14.6 4l3.1-.1.8 3 2.5 1.8-1.2 2.9 1.2 2.9-2.5 1.8-.8 3-3.1-.1L12 21.8 9.4 20l-3.1.1-.8-3-2.5-1.8L4.2 12 3 9.1l2.5-1.8.8-3 3.1.1L12 2.2Z" fill="#6FE7FF" />
@@ -62,6 +81,17 @@
           <button type="button" class="f-btn f-btn-lime" id="login-open">Войти</button>
         </div>
       </div>
+
+      <div class="f-burger-menu" id="burger-menu" hidden>
+        <a href="#rules">Правила</a>
+        <a href="#chat">Общий чат</a>
+        <a href="#branches">Ветки</a>
+        <a href="#applications">Заявки администрации</a>
+        <a href="#friends">Друзья</a>
+        <a href="#groups">Беседы</a>
+        <a href="#admin-panel" data-admin-only hidden>Админ-панель</a>
+        <a href="https://mifeksgame.github.io/">На сайт</a>
+      </div>
     </header>
 
     <main class="f-main">
@@ -69,8 +99,8 @@
         <p class="f-label">Сообщество «Свободный Город» · плейс по РП</p>
         <h1>Форум</h1>
         <p class="f-lead">
-          Правила сообщества и общий чат в одном месте. Читать можно всем, а писать,
-          отвечать и ставить реакции — после входа или регистрации.
+          Правила сообщества, ветки общего чата, заявки администрации, друзья и беседы в одном месте.
+          Читать можно всем, а писать, отвечать и ставить реакции — после входа или регистрации.
         </p>
       </section>
 
@@ -88,7 +118,7 @@
             <li><strong>Не разглашай личные данные.</strong> Не публикуй свои и чужие адреса, телефоны, документы, пароли и скриншоты переписок.</li>
             <li><strong>Только безопасный контент.</strong> Никаких угроз, призывов к насилию, вредных ссылок и незаконных материалов.</li>
             <li><strong>Пиши по теме чата.</strong> Общий чат — про «Свободный Город», плейс по РП, игры и помощь сообществу.</li>
-            <li><strong>Модерация — редакторы.</strong> Сообщество ведут <span class="f-inline-verified">mifeks</span> и <span class="f-inline-verified">grishanius</span>; их сообщения отмечены галочкой.</li>
+            <li><strong>Модерация — администрация.</strong> Сообщество ведут администраторы <span class="f-inline-verified">mifeks</span> и <span class="f-inline-verified">grishanius</span>; их сообщения и сообщения редакторов отмечены галочкой.</li>
             <li><strong>Нарушения — бан.</strong> Модератор может удалить сообщение и ограничить доступ к чату без предупреждения.</li>
           </ol>
 
@@ -100,19 +130,23 @@
 
         <section class="f-card f-chat" id="chat" aria-labelledby="chat-title">
           <div class="f-chat-head">
-            <div>
-              <p class="f-label">02 / чат</p>
+            <div class="f-chat-heading">
+              <p class="f-label">02 / ветка</p>
               <h2 id="chat-title">Общий чат</h2>
             </div>
-            <div class="f-online" title="Условный счётчик участников онлайн">
-              <i aria-hidden="true"></i>
-              <span>Онлайн: <b id="online-count">14</b></span>
+            <div class="f-chat-head-actions">
+              <button type="button" class="f-btn f-btn-ghost f-btn-sm" id="chat-back-btn" hidden>Назад к списку</button>
+              <button type="button" class="f-btn f-btn-ghost f-btn-sm" id="chat-expand-btn" aria-pressed="false">Развернуть</button>
+              <div class="f-online" title="Условный счётчик участников онлайн">
+                <i aria-hidden="true"></i>
+                <span>Онлайн: <b id="online-count">14</b></span>
+              </div>
             </div>
           </div>
 
           <div class="f-notice" id="api-notice" hidden role="status"></div>
 
-          <div class="f-messages" id="messages" aria-live="polite" aria-label="Сообщения общего чата"></div>
+          <div class="f-messages" id="messages" aria-live="polite" aria-label="Сообщения чата"></div>
 
           <div class="f-composer">
             <div class="f-reply-preview" id="reply-preview" hidden>
@@ -124,7 +158,7 @@
             </div>
 
             <div class="f-composer-row">
-              <label class="f-sr-only" for="message-input">Сообщение в общий чат</label>
+              <label class="f-sr-only" for="message-input">Сообщение в чат</label>
               <textarea
                 id="message-input"
                 name="message"
@@ -144,6 +178,165 @@
           </div>
         </section>
       </div>
+
+      <section class="f-card f-section-card" id="branches" aria-labelledby="branches-title">
+        <div class="f-card-head">
+          <p class="f-label">03 / ветки</p>
+          <h2 id="branches-title">Ветки форума</h2>
+        </div>
+        <p class="f-section-lead">Выбери ветку — сообщения показываются отдельно для каждой темы. В каждой ветке хранятся последние 30 сообщений за 35 минут.</p>
+        <div class="f-branch-list" id="branch-list" role="list" aria-live="polite">
+          <div class="f-empty f-empty-sm"><span>Загружаю ветки…</span></div>
+        </div>
+        <form id="branch-form" class="f-inline-form" novalidate>
+          <label class="f-sr-only" for="branch-name">Название новой ветки</label>
+          <input id="branch-name" name="branchName" type="text" maxlength="60" placeholder="Название новой ветки" autocomplete="off" />
+          <button type="submit" class="f-btn f-btn-lime" id="branch-submit">Создать ветку</button>
+        </form>
+        <p class="f-error" id="branch-error" role="alert" hidden></p>
+        <p class="f-hint" id="branch-hint">Войди, чтобы создать ветку.</p>
+      </section>
+
+      <section class="f-card f-section-card" id="applications" aria-labelledby="applications-title">
+        <div class="f-card-head">
+          <p class="f-label">04 / заявки</p>
+          <h2 id="applications-title">Заявки администрации</h2>
+        </div>
+        <p class="f-section-lead">Опиши проблему, идею или предложение — администрация рассмотрит заявку и вынесет решение.</p>
+        <form id="application-form" class="f-form-grid" novalidate>
+          <label class="f-field" for="app-nick">
+            <span>Ник</span>
+            <input id="app-nick" name="nick" type="text" readonly placeholder="Сначала войди на форум" />
+          </label>
+          <label class="f-field" for="app-title">
+            <span>Заголовок</span>
+            <input id="app-title" name="title" type="text" maxlength="120" placeholder="Например, Предложение по форуму" autocomplete="off" required />
+          </label>
+          <label class="f-field" for="app-text">
+            <span>Суть</span>
+            <textarea id="app-text" name="text" rows="4" maxlength="1000" placeholder="Расскажи подробнее…" required></textarea>
+          </label>
+          <p class="f-error" id="app-error" role="alert" hidden></p>
+          <div class="f-form-actions">
+            <button type="submit" class="f-btn f-btn-lime" id="app-submit">Отправить заявку</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="f-card f-section-card" id="friends" aria-labelledby="friends-title">
+        <div class="f-card-head">
+          <p class="f-label">05 / друзья</p>
+          <h2 id="friends-title">Друзья</h2>
+        </div>
+        <div class="f-search-row">
+          <label class="f-sr-only" for="friend-search">Поиск пользователей по нику</label>
+          <input id="friend-search" name="friendSearch" type="text" maxlength="40" placeholder="Найти пользователя по нику" autocomplete="off" />
+          <button type="button" class="f-btn f-btn-lime" id="friend-search-btn">Найти</button>
+        </div>
+        <p class="f-error" id="friend-error" role="alert" hidden></p>
+        <div class="f-friend-results" id="friend-search-results" aria-live="polite"></div>
+        <div class="f-friends-columns">
+          <div>
+            <h3 class="f-subtitle">Входящие заявки</h3>
+            <div id="friend-requests" class="f-list" aria-live="polite"></div>
+          </div>
+          <div>
+            <h3 class="f-subtitle">Мои друзья</h3>
+            <div id="friends-list" class="f-list" aria-live="polite"></div>
+          </div>
+        </div>
+        <div id="friend-outgoing-wrap" hidden>
+          <h3 class="f-subtitle">Отправленные заявки</h3>
+          <div id="friend-outgoing" class="f-list" aria-live="polite"></div>
+        </div>
+        <p class="f-hint" id="friends-hint">Войди, чтобы искать друзей и отправлять заявки.</p>
+      </section>
+
+      <section class="f-card f-section-card" id="groups" aria-labelledby="groups-title">
+        <div class="f-card-head">
+          <p class="f-label">06 / беседы</p>
+          <h2 id="groups-title">Беседы</h2>
+        </div>
+        <p class="f-section-lead">Личные и групповые чаты: создай беседу с названием, фото и участниками, общайся и управляй составом.</p>
+
+        <div id="group-list-wrap">
+          <div class="f-groups-list" id="groups-list" aria-live="polite"></div>
+          <form id="group-form" class="f-group-form" novalidate>
+            <h3 class="f-subtitle">Создать беседу</h3>
+            <div class="f-form-grid f-form-grid-2">
+              <label class="f-field" for="group-name">
+                <span>Название беседы</span>
+                <input id="group-name" name="groupName" type="text" maxlength="80" placeholder="Например, Наша банда" autocomplete="off" required />
+              </label>
+              <label class="f-field" for="group-photo">
+                <span>Фото беседы <em>(необязательно, до 1,5 МБ)</em></span>
+                <input id="group-photo" name="groupPhoto" type="file" accept="image/*" />
+              </label>
+              <label class="f-field" for="group-members">
+                <span>Участники</span>
+                <input id="group-members" name="groupMembers" type="text" maxlength="500" placeholder="Ники участников через запятую" autocomplete="off" />
+              </label>
+            </div>
+            <div class="f-photo-preview-wrap" id="group-photo-preview-wrap" hidden>
+              <img id="group-photo-preview" alt="Предпросмотр фото беседы" />
+              <button type="button" class="f-link-btn" id="group-photo-clear">Убрать фото</button>
+            </div>
+            <p class="f-error" id="group-form-error" role="alert" hidden></p>
+            <div class="f-form-actions">
+              <button type="submit" class="f-btn f-btn-lime" id="group-submit">Создать беседу</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="group-chat" class="f-group-chat" hidden>
+          <div class="f-group-chat-head">
+            <img id="group-chat-photo" class="f-group-chat-photo" alt="Фото беседы" hidden />
+            <div class="f-group-chat-title-wrap">
+              <h3 id="group-chat-title">Беседа</h3>
+              <p class="f-group-chat-sub" id="group-chat-sub"></p>
+            </div>
+            <div class="f-group-chat-actions">
+              <button type="button" class="f-btn f-btn-ghost f-btn-sm" id="group-back-btn">← К беседам</button>
+              <button type="button" class="f-btn f-btn-ghost f-btn-sm" id="group-delete-btn" hidden>Удалить беседу</button>
+            </div>
+          </div>
+          <div id="group-messages" class="f-messages f-group-messages" aria-live="polite" aria-label="Сообщения беседы"></div>
+          <p class="f-error" id="group-chat-error" role="alert" hidden></p>
+          <div class="f-composer f-group-composer">
+            <div class="f-composer-row">
+              <label class="f-sr-only" for="group-message-input">Сообщение в беседу</label>
+              <textarea id="group-message-input" name="groupMessage" rows="2" maxlength="1000" placeholder="Написать в беседу…" autocomplete="off"></textarea>
+              <button type="button" class="f-btn f-btn-lime f-send-btn" id="group-send-btn">Отправить</button>
+            </div>
+            <div class="f-composer-foot">
+              <span class="f-counter" id="group-char-counter">0 / 1000</span>
+            </div>
+          </div>
+          <div class="f-group-members">
+            <h4 class="f-subtitle">Участники</h4>
+            <div id="group-members-list" class="f-list" aria-live="polite"></div>
+            <form id="group-member-add-form" class="f-inline-form" novalidate>
+              <label class="f-sr-only" for="group-member-add">Ник нового участника</label>
+              <input id="group-member-add" name="memberNick" type="text" maxlength="40" placeholder="Ник участника" autocomplete="off" />
+              <button type="submit" class="f-btn f-btn-lime" id="group-member-add-btn">Добавить</button>
+            </form>
+          </div>
+        </div>
+        <p class="f-hint" id="groups-hint">Войди, чтобы создавать беседы и писать в них.</p>
+      </section>
+
+      <section class="f-card f-section-card f-admin-panel" id="admin-panel" aria-labelledby="admin-title" hidden data-admin-only>
+        <div class="f-card-head">
+          <p class="f-label">07 / администрирование</p>
+          <h2 id="admin-title">Админ-панель</h2>
+        </div>
+        <p class="f-error" id="admin-error" role="alert" hidden></p>
+        <h3 class="f-subtitle">Пользователи и роли</h3>
+        <p class="f-hint">Администраторов mifeks и grishanius нельзя понизить — они всегда остаются администраторами.</p>
+        <div id="admin-users" class="f-list" aria-live="polite"></div>
+        <h3 class="f-subtitle">Заявки</h3>
+        <div id="admin-applications" class="f-list" aria-live="polite"></div>
+      </section>
     </main>
 
     <footer class="f-footer">
@@ -250,7 +443,8 @@
         </form>
 
         <p class="f-modal-note" id="login-note">
-          Ник защищён паролем. Редакторы сообщества <strong>mifeks</strong> и <strong>grishanius</strong> отмечены галочкой verified.
+          Ник защищён паролем. Роли: пользователь, редактор и администратор. Администраторы сообщества
+          <strong>mifeks</strong> и <strong>grishanius</strong> отмечены галочкой verified.
           Восстановление по e-mail пока работает как заглушка.
         </p>
       </div>
