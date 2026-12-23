@@ -68,7 +68,7 @@
             <span class="f-user-avatar" id="user-avatar" aria-hidden="true">?</span>
             <span class="f-user-name" id="user-name">Ник</span>
             <span class="f-role-badge" id="user-role">Пользователь</span>
-            <span class="f-verified" id="user-verified" title="Редактор сообщества" hidden>
+            <span class="f-verified" id="user-verified" title="Проверенный участник" hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 2.2 14.6 4l3.1-.1.8 3 2.5 1.8-1.2 2.9 1.2 2.9-2.5 1.8-.8 3-3.1-.1L12 21.8 9.4 20l-3.1.1-.8-3-2.5-1.8L4.2 12 3 9.1l2.5-1.8.8-3 3.1.1L12 2.2Z" fill="#6FE7FF" />
                 <path d="m7.6 12.1 2.9 2.9 5.9-6" fill="none" stroke="#0A0D14" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
@@ -188,13 +188,23 @@
         <div class="f-branch-list" id="branch-list" role="list" aria-live="polite">
           <div class="f-empty f-empty-sm"><span>Загружаю ветки…</span></div>
         </div>
-        <form id="branch-form" class="f-inline-form" novalidate>
-          <label class="f-sr-only" for="branch-name">Название новой ветки</label>
-          <input id="branch-name" name="branchName" type="text" maxlength="60" placeholder="Название новой ветки" autocomplete="off" />
-          <button type="submit" class="f-btn f-btn-lime" id="branch-submit">Создать ветку</button>
+        <form id="branch-form" class="f-branch-form" novalidate hidden>
+          <div class="f-form-grid f-form-grid-2">
+            <label class="f-field" for="branch-name">
+              <span>Название новой ветки</span>
+              <input id="branch-name" name="branchName" type="text" maxlength="60" placeholder="Например, Обсуждение обновления" autocomplete="off" />
+            </label>
+            <label class="f-field" for="branch-description">
+              <span>Описание <em>(необязательно)</em></span>
+              <input id="branch-description" name="branchDescription" type="text" maxlength="500" placeholder="О чём эта ветка" autocomplete="off" />
+            </label>
+          </div>
+          <div class="f-form-actions">
+            <button type="submit" class="f-btn f-btn-lime" id="branch-submit">Создать ветку</button>
+          </div>
         </form>
         <p class="f-error" id="branch-error" role="alert" hidden></p>
-        <p class="f-hint" id="branch-hint">Войди, чтобы создать ветку.</p>
+        <p class="f-hint" id="branch-hint">Создавать ветки могут писатели, редакторы и администрация.</p>
       </section>
 
       <section class="f-card f-section-card" id="applications" aria-labelledby="applications-title">
@@ -202,25 +212,53 @@
           <p class="f-label">04 / заявки</p>
           <h2 id="applications-title">Заявки администрации</h2>
         </div>
-        <p class="f-section-lead">Опиши проблему, идею или предложение — администрация рассмотрит заявку и вынесет решение.</p>
+        <p class="f-section-lead">Заполни форму — заявку рассмотрит модератор, редактор или администрация. Заявку можно отправить без регистрации.</p>
         <form id="application-form" class="f-form-grid" novalidate>
-          <label class="f-field" for="app-nick">
-            <span>Ник</span>
-            <input id="app-nick" name="nick" type="text" readonly placeholder="Сначала войди на форум" />
+          <div class="f-form-grid f-form-grid-2">
+            <label class="f-field" for="app-contact-type">
+              <span>Способ связи</span>
+              <select id="app-contact-type" name="contactType" required>
+                <option value="">Выбери способ связи</option>
+                <option value="discord">Discord</option>
+                <option value="max">MAX</option>
+                <option value="vk">VK</option>
+              </select>
+            </label>
+            <label class="f-field" for="app-contact">
+              <span>Контакт</span>
+              <input id="app-contact" name="contact" type="text" maxlength="200" placeholder="Ник или телефон в выбранном мессенджере" autocomplete="off" required />
+            </label>
+            <label class="f-field" for="app-roblox">
+              <span>Ник в Roblox Studio</span>
+              <input id="app-roblox" name="robloxNick" type="text" maxlength="60" placeholder="Твой ник в Roblox Studio" autocomplete="off" required />
+            </label>
+            <label class="f-field" for="app-name">
+              <span>Имя</span>
+              <input id="app-name" name="name" type="text" maxlength="100" placeholder="Как к тебе обращаться" autocomplete="off" required />
+            </label>
+            <label class="f-field" for="app-age">
+              <span>Возраст</span>
+              <input id="app-age" name="age" type="number" min="13" max="100" step="1" placeholder="13+" required />
+            </label>
+          </div>
+          <label class="f-field" for="app-why">
+            <span>Почему хочешь работать с нами?</span>
+            <textarea id="app-why" name="why" rows="4" maxlength="2000" placeholder="Расскажи, чем хочешь помочь сообществу" required></textarea>
           </label>
-          <label class="f-field" for="app-title">
-            <span>Заголовок</span>
-            <input id="app-title" name="title" type="text" maxlength="120" placeholder="Например, Предложение по форуму" autocomplete="off" required />
-          </label>
-          <label class="f-field" for="app-text">
-            <span>Суть</span>
-            <textarea id="app-text" name="text" rows="4" maxlength="1000" placeholder="Расскажи подробнее…" required></textarea>
+          <label class="f-field" for="app-about">
+            <span>Расскажи о себе</span>
+            <textarea id="app-about" name="about" rows="4" maxlength="2000" placeholder="Опыт, интересы, чем увлекаешься" required></textarea>
           </label>
           <p class="f-error" id="app-error" role="alert" hidden></p>
           <div class="f-form-actions">
             <button type="submit" class="f-btn f-btn-lime" id="app-submit">Отправить заявку</button>
           </div>
         </form>
+        <div id="app-manage" class="f-manage-block" hidden>
+          <h3 class="f-subtitle">Заявки на рассмотрении</h3>
+          <p class="f-hint">Кнопки «Принять» и «Отклонить» доступны модераторам, редакторам и администрации.</p>
+          <div id="app-manage-list" class="f-list" aria-live="polite"></div>
+        </div>
       </section>
 
       <section class="f-card f-section-card" id="friends" aria-labelledby="friends-title">
@@ -228,6 +266,7 @@
           <p class="f-label">05 / друзья</p>
           <h2 id="friends-title">Друзья</h2>
         </div>
+        <p class="f-section-lead">Найди участника по нику и добавь в друзья в один клик — потом можно вместе создать беседу.</p>
         <div class="f-search-row">
           <label class="f-sr-only" for="friend-search">Поиск пользователей по нику</label>
           <input id="friend-search" name="friendSearch" type="text" maxlength="40" placeholder="Найти пользователя по нику" autocomplete="off" />
@@ -235,21 +274,9 @@
         </div>
         <p class="f-error" id="friend-error" role="alert" hidden></p>
         <div class="f-friend-results" id="friend-search-results" aria-live="polite"></div>
-        <div class="f-friends-columns">
-          <div>
-            <h3 class="f-subtitle">Входящие заявки</h3>
-            <div id="friend-requests" class="f-list" aria-live="polite"></div>
-          </div>
-          <div>
-            <h3 class="f-subtitle">Мои друзья</h3>
-            <div id="friends-list" class="f-list" aria-live="polite"></div>
-          </div>
-        </div>
-        <div id="friend-outgoing-wrap" hidden>
-          <h3 class="f-subtitle">Отправленные заявки</h3>
-          <div id="friend-outgoing" class="f-list" aria-live="polite"></div>
-        </div>
-        <p class="f-hint" id="friends-hint">Войди, чтобы искать друзей и отправлять заявки.</p>
+        <h3 class="f-subtitle">Мои друзья</h3>
+        <div id="friends-list" class="f-list" aria-live="polite"></div>
+        <p class="f-hint" id="friends-hint">Войди, чтобы искать и добавлять друзей.</p>
       </section>
 
       <section class="f-card f-section-card" id="groups" aria-labelledby="groups-title">
@@ -257,7 +284,7 @@
           <p class="f-label">06 / беседы</p>
           <h2 id="groups-title">Беседы</h2>
         </div>
-        <p class="f-section-lead">Личные и групповые чаты: создай беседу с названием, фото и участниками, общайся и управляй составом.</p>
+        <p class="f-section-lead">Создай беседу, пригласи друзей и общайся: можно отправлять текст и фото до 300 КБ.</p>
 
         <div id="group-list-wrap">
           <div class="f-groups-list" id="groups-list" aria-live="polite"></div>
@@ -268,18 +295,10 @@
                 <span>Название беседы</span>
                 <input id="group-name" name="groupName" type="text" maxlength="80" placeholder="Например, Наша банда" autocomplete="off" required />
               </label>
-              <label class="f-field" for="group-photo">
-                <span>Фото беседы <em>(необязательно, до 1,5 МБ)</em></span>
-                <input id="group-photo" name="groupPhoto" type="file" accept="image/*" />
-              </label>
               <label class="f-field" for="group-members">
                 <span>Участники</span>
                 <input id="group-members" name="groupMembers" type="text" maxlength="500" placeholder="Ники участников через запятую" autocomplete="off" />
               </label>
-            </div>
-            <div class="f-photo-preview-wrap" id="group-photo-preview-wrap" hidden>
-              <img id="group-photo-preview" alt="Предпросмотр фото беседы" />
-              <button type="button" class="f-link-btn" id="group-photo-clear">Убрать фото</button>
             </div>
             <p class="f-error" id="group-form-error" role="alert" hidden></p>
             <div class="f-form-actions">
@@ -290,7 +309,6 @@
 
         <div id="group-chat" class="f-group-chat" hidden>
           <div class="f-group-chat-head">
-            <img id="group-chat-photo" class="f-group-chat-photo" alt="Фото беседы" hidden />
             <div class="f-group-chat-title-wrap">
               <h3 id="group-chat-title">Беседа</h3>
               <p class="f-group-chat-sub" id="group-chat-sub"></p>
@@ -303,9 +321,16 @@
           <div id="group-messages" class="f-messages f-group-messages" aria-live="polite" aria-label="Сообщения беседы"></div>
           <p class="f-error" id="group-chat-error" role="alert" hidden></p>
           <div class="f-composer f-group-composer">
+            <div class="f-group-photo-preview" id="group-photo-preview-wrap" hidden>
+              <img id="group-photo-preview" alt="Фото к сообщению" />
+              <button type="button" class="f-link-btn" id="group-photo-clear">Убрать фото</button>
+            </div>
             <div class="f-composer-row">
               <label class="f-sr-only" for="group-message-input">Сообщение в беседу</label>
               <textarea id="group-message-input" name="groupMessage" rows="2" maxlength="1000" placeholder="Написать в беседу…" autocomplete="off"></textarea>
+              <button type="button" class="f-btn f-btn-ghost f-btn-sm" id="group-photo-btn">Прикрепить фото</button>
+              <label class="f-sr-only" for="group-photo-input">Фото к сообщению</label>
+              <input id="group-photo-input" name="groupMessagePhoto" type="file" accept="image/*" hidden />
               <button type="button" class="f-btn f-btn-lime f-send-btn" id="group-send-btn">Отправить</button>
             </div>
             <div class="f-composer-foot">
@@ -332,7 +357,7 @@
         </div>
         <p class="f-error" id="admin-error" role="alert" hidden></p>
         <h3 class="f-subtitle">Пользователи и роли</h3>
-        <p class="f-hint">Администраторов mifeks и grishanius нельзя понизить — они всегда остаются администраторами.</p>
+        <p class="f-hint">Технический администратор mifeks всегда остаётся techadmin. Назначать роли может только технический администратор; администратор и тех. админ видят эту панель и заявки.</p>
         <div id="admin-users" class="f-list" aria-live="polite"></div>
         <h3 class="f-subtitle">Заявки</h3>
         <div id="admin-applications" class="f-list" aria-live="polite"></div>
