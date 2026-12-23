@@ -46,7 +46,7 @@ body{background:
   background-attachment:fixed;
 }
 .demo-strip{position:sticky;top:0;z-index:3000;height:var(--strip-h);display:flex;align-items:center;justify-content:center;padding:0 12px;background:var(--strip-bg);color:var(--strip-ink);font-weight:800;font-size:15px;letter-spacing:.01em;border-bottom:2px solid #000;text-align:center}
-.topbar{position:sticky;top:var(--strip-h);z-index:1000;display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px clamp(16px,4vw,36px);background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(16px);border-bottom:1px solid var(--line);max-width:100%}
+.topbar{position:sticky;top:0;z-index:1000;display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px clamp(16px,4vw,36px);background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(16px);border-bottom:1px solid var(--line);max-width:100%}
 .brand{display:inline-flex;align-items:center;gap:11px;text-decoration:none;flex-shrink:0}
 .brand-emblem{width:52px;height:52px;flex:0 0 52px}
 .brand-text{font-family:var(--display);font-weight:800;font-size:20px;line-height:.9;letter-spacing:-.035em; }
@@ -357,7 +357,6 @@ body{background:
   </defs>
 </svg>
 
-<div class="demo-strip" role="note">Это просто пример страницы</div>
 
 <header class="topbar">
   <a class="brand" href="#top" aria-label="Свободный Город — наверх">
@@ -544,10 +543,6 @@ body{background:
       </div>
       <button type="button" class="btn btn-primary" id="new-post-btn" hidden>+ Новый пост</button>
     </div>
-    <p class="feed-note" style="margin-bottom:16px">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.2-2.9 7.3-7 9-4.1-1.7-7-4.8-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
-      Данные хранятся в вашем браузере (localStorage) — это локальные данные устройства.
-    </p>
     <p class="feed-note" style="margin:-6px 0 16px">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.2-2.9 7.3-7 9-4.1-1.7-7-4.8-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
       Фильтр мата и оскорблений: <b id="filter-count">1000+</b> вариантов — недопустимые сообщения блокируются.
@@ -570,7 +565,7 @@ body{background:
 <footer class="site-footer">
   <div class="footer-brand">Свободный Город</div>
   <p>Плейс по РП · свободная РП-игра без сюжета · проект в разработке · 2026</p>
-  <p>Аккаунты, посты, комментарии, реакции и настройки хранятся только в вашем браузере (localStorage) и не отправляются на сервер.</p>
+  <p>Аккаунты, посты, комментарии, реакции и настройки сообщества.</p>
   <button type="button" class="editor-link" id="editor-login-link">Войти как редактор</button>
 </footer>
 
@@ -605,7 +600,7 @@ body{background:
       <p class="form-error" id="reg-error" role="alert" hidden></p>
       <button type="submit" class="btn btn-primary btn-wide">Зарегистрироваться</button>
     </form>
-    <p class="modal-note">Аккаунт и всё, что ты публикуешь, сохраняются в localStorage этого браузера. Пароль нельзя восстановить — он хранится только в виде хеша.</p>
+    <p class="modal-note">Аккаунт защищён паролем. Пароль нельзя восстановить — он хранится только в виде хеша.</p>
   </div>
 </div>
 
@@ -642,7 +637,7 @@ body{background:
       <label class="file-label">Картинка-иллюстрация (необязательно)
         <input type="file" id="post-image" accept="image/*">
       </label>
-      <span class="field-hint">До 1,5 МБ, хранится локально в браузере. Без картинки тоже можно.</span>
+      <span class="field-hint">До 1,5 МБ. Без картинки тоже можно.</span>
       <div class="post-image-preview" id="post-image-preview" hidden>
         <img id="post-image-preview-img" alt="Предпросмотр картинки">
         <button type="button" class="btn btn-ghost btn-small" id="post-image-remove">Убрать картинку</button>
@@ -1269,7 +1264,7 @@ function switchAuthTab(tab) {
   dom.authTitle.textContent = isLogin ? 'Вход в город' : 'Регистрация в городе';
   dom.authSub.textContent = isLogin
     ? 'Войди под своим ником, чтобы писать комментарии, ставить реакции и лайки.'
-    : 'Придумай ник и пароль — аккаунт сохранится в этом браузере.';
+    : 'Придумай ник и пароль — аккаунт будет создан.';
   setError(dom.loginError, '');
   setError(dom.regError, '');
   window.setTimeout(() => {
@@ -1345,7 +1340,7 @@ dom.registerForm.addEventListener('submit', async e => {
     const hash = await hashPassword(salt, pass);
     const nextUsers = users.concat([{ nick, salt, hash, createdAt: Date.now() }]);
     if (!commitUsers(nextUsers)) {
-      setError(dom.regError, 'Не удалось сохранить аккаунт: localStorage недоступен или переполнен.');
+      setError(dom.regError, 'Не удалось сохранить аккаунт: хранилище недоступно или переполнено.');
       return;
     }
     dom.regPass.value = '';
@@ -1495,7 +1490,7 @@ function mutatePost(postId, makeUpdated) {
   const nextPosts = posts.slice();
   nextPosts[idx] = makeUpdated(posts[idx]);
   if (!commitPosts(nextPosts)) {
-    showToast('Не удалось сохранить: localStorage переполнен или недоступен.', true);
+    showToast('Не удалось сохранить: хранилище переполнено или недоступно.', true);
     return false;
   }
   renderPosts();
@@ -1647,7 +1642,7 @@ function deletePost(postId) {
   if (!isEditorSession()) { showToast('Удалять посты могут только редакторы.', true); return; }
   if (!posts.some(p => p.id === postId)) return;
   const next = posts.filter(p => p.id !== postId);
-  if (!commitPosts(next)) { showToast('Не удалось удалить пост: localStorage недоступен.', true); return; }
+  if (!commitPosts(next)) { showToast('Не удалось удалить пост: хранилище недоступно.', true); return; }
   renderPosts();
   showToast('Пост удалён.');
 }
@@ -1708,7 +1703,7 @@ dom.postForm.addEventListener('submit', e => {
     next = [post].concat(posts);
   }
   if (!commitPosts(next)) {
-    setError(dom.postError, 'Не удалось сохранить пост: localStorage переполнен или недоступен. Попробуй картинку поменьше.');
+    setError(dom.postError, 'Не удалось сохранить пост: хранилище переполнено или недоступно. Попробуй картинку поменьше.');
     return;
   }
   closeModal(dom.postModal);
