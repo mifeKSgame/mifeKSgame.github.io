@@ -56,12 +56,16 @@ const ForumApi = (function () {
   const LOCAL_FRIENDS_KEY = 'forum_local_friends_v1';
   const LOCAL_GROUPS_KEY = 'forum_local_groups_v1';
   const LOCAL_GROUP_MESSAGES_KEY = 'forum_local_group_messages_v1';
-  const EDITOR_NICKS = ['mifeks', 'grishanius'];
-  const ADMIN_NICKS = ['mifeks', 'grishanius'];
-  const ROLES = ['user', 'editor', 'admin'];
+  const TECHADMIN_NICK = 'mifeks';
+  const EDITOR_NICKS = [];
+  const ADMIN_NICKS = ['mifeks'];
+  const ROLES = ['techadmin', 'admin', 'editor', 'moderator', 'writer', 'user'];
+  const ROLES_ASSIGNABLE = ['admin', 'editor', 'moderator', 'writer', 'user'];
   const REACTIONS = ['👍', '❤️', '🔥', '😂'];
   const MAX_MESSAGE = 1000;
   const MAX_PHOTO = 1572864;
+  const MAX_GROUP_PHOTO_IN = 300 * 1024;
+  const MAX_GROUP_PHOTO_STORE = 200 * 1024;
   const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
   const memoryStore = {};
 
@@ -94,17 +98,30 @@ const ForumApi = (function () {
   function isAdminNick(nick) {
     return ADMIN_NICKS.indexOf(String(nick || '').trim().toLowerCase()) >= 0;
   }
+  function isTechAdminNick(nick) {
+    return String(nick || '').trim().toLowerCase() === TECHADMIN_NICK;
+  }
   function roleFor(nick, stored) {
-    if (isAdminNick(nick)) return 'admin';
-    if (stored === 'admin' || stored === 'editor' || stored === 'user') return stored;
-    if (isEditorNick(nick)) return 'editor';
+    if (isTechAdminNick(nick)) return 'techadmin';
+    if (ROLES_ASSIGNABLE.indexOf(stored) >= 0) return stored;
     return 'user';
   }
   function normalizeRole(role, nick) {
-    if (isAdminNick(nick)) return 'admin';
-    if (role === 'admin' || role === 'editor' || role === 'user') return role;
-    if (role === 'editor' || isEditorNick(nick)) return 'editor';
+    if (isTechAdminNick(nick)) return 'techadmin';
+    if (ROLES_ASSIGNABLE.indexOf(role) >= 0) return role;
     return 'user';
+  }
+  function canCreateBranchRole(role) {
+    return ['techadmin', 'admin', 'editor', 'writer'].indexOf(role) >= 0;
+  }
+  function canDeleteBranchRole(role) {
+    return ['techadmin', 'admin', 'editor'].indexOf(role) >= 0;
+  }
+  function canModerateRole(role) {
+    return ['techadmin', 'admin', 'editor', 'moderator'].indexOf(role) >= 0;
+  }
+  function canViewUsersRole(role) {
+    return ['techadmin', 'admin'].indexOf(role) >= 0;
   }
   function normalizeReactions(raw) {
     const out = {};
@@ -152,19 +169,30 @@ const ForumApi = (function () {
     const id = String(raw.id || '').trim();
     const name = String(raw.name || '').trim();
     if (!id || !name) return null;
-    return { id, name, createdBy: String(raw.createdBy || ''), createdAt: String(raw.createdAt || '') };
+    return {
+      id, name,
+      description: String(raw.description || ''),
+      createdBy: String(raw.createdBy || raw.created_by || ''),
+      createdAt: String(raw.createdAt || raw.created_at || '')
+    };
   }
   function normalizeApplication(raw) {
     if (!raw || typeof raw !== 'object') return null;
+    let status = String(raw.status || 'new');
+    if (status === 'pending') status = 'new';
+    if (status === 'approved') status = 'accepted';
     return {
       id: String(raw.id || ''),
-      nick: String(raw.nick || ''),
-      title: String(raw.title || ''),
-      text: String(raw.text || ''),
-      status: String(raw.status || 'pending'),
-      createdAt: String(raw.createdAt || ''),
-      decidedBy: String(raw.decidedBy || ''),
-      decidedAt: String(raw.decidedAt || '')
+      contactType: String(raw.contactType || raw.contact_type || ''),
+      contact: String(raw.contact || ''),
+      robloxNick: String(raw.robloxNick || raw.roblox_nick || ''),
+      name: String(raw.name || ''),
+      age: raw.age === 0 ? 0 : (raw.age || ''),
+      why: String(raw.why || ''),
+      about: String(raw.about || ''),
+      status,
+      createdAt: String(raw.createdAt || raw.created_at || ''),
+      decidedBy: String(raw.decidedBy || raw.decided_by || '')
     };
   }
   function normalizeGroup(raw) {
@@ -173,12 +201,13 @@ const ForumApi = (function () {
     const name = String(raw.name || '').trim();
     if (!id || !name) return null;
     const members = Array.isArray(raw.members) ? raw.members.map(x => String(x || '').trim()).filter(Boolean) : [];
+    const owner = String(raw.createdBy || raw.created_by || raw.owner || '');
     return {
       id, name,
-      owner: String(raw.owner || ''),
-      photo: String(raw.photo || ''),
+      owner: owner,
+      createdBy: owner,
       members,
-      createdAt: String(raw.createdAt || '')
+      createdAt: String(raw.createdAt || raw.created_at || '')
     };
   }
   function normalizeGroupMessage(raw) {
@@ -190,7 +219,8 @@ const ForumApi = (function () {
       nick,
       role: normalizeRole(raw.role, nick),
       text: String(raw.text || ''),
-      createdAt: String(raw.createdAt || new Date().toISOString())
+      photo: String(raw.photo || ''),
+      createdAt: String(raw.createdAt || raw.created_at || new Date().toISOString())
     };
   }
   function sortByDate(list, field) {
@@ -284,23 +314,32 @@ const ForumApi = (function () {
     }
     return value;
   }
+  function validateGroupPhoto(photo) {
+    const value = String(photo == null ? '' : photo);
+    if (!value) return '';
+    if (value.length > MAX_GROUP_PHOTO_IN) throw new Error('Фото слишком большое — максимум 300 КБ.');
+    if (value.indexOf('data:image/') !== 0 || value.indexOf(';base64,') < 0) {
+      throw new Error('Фото должно быть корректным изображением (data-URL).');
+    }
+    return value;
+  }
 
   /* ===== Локальный fallback (API_BASE === '') ===== */
   function seedMessages() {
     const now = Date.now();
     return [
       normalizeMessage({
-        id: 'seed-1', nick: 'mifeks', role: 'admin',
+        id: 'seed-1', nick: 'mifeks', role: 'techadmin',
         text: 'Привет всем! Это общий чат форума «Свободный Город». Здесь можно общаться, задавать вопросы и делиться идеями.',
         createdAt: new Date(now - 3 * 3600 * 1000).toISOString(), reactions: { '👍': ['grishanius'], '❤️': [], '🔥': [], '😂': [] }, replyTo: null, branch: 'general'
       }),
       normalizeMessage({
-        id: 'seed-2', nick: 'grishanius', role: 'admin',
+        id: 'seed-2', nick: 'grishanius', role: 'user',
         text: 'Не забывайте про правила форума: уважение, без мата, спама и рекламы. Приятного общения!',
         createdAt: new Date(now - 2 * 3600 * 1000).toISOString(), reactions: emptyReactions(), replyTo: null, branch: 'general'
       }),
       normalizeMessage({
-        id: 'seed-3', nick: 'mifeks', role: 'admin',
+        id: 'seed-3', nick: 'mifeks', role: 'techadmin',
         text: 'Правила и описание сообщества — в блоке слева. Помочь в разработке можно через заявку на GitHub на главной странице.',
         createdAt: new Date(now - 50 * 60 * 1000).toISOString(), reactions: { '👍': [], '❤️': ['grishanius'], '🔥': [], '😂': [] }, replyTo: null, branch: 'general'
       })
@@ -401,8 +440,15 @@ const ForumApi = (function () {
   function localRoleOfActor(user) { return roleFor(user.nick, user.role); }
   function localRequireAdmin(token) {
     const user = localActor(token);
-    if (localRoleOfActor(user) !== 'admin') {
-      const err = new Error('Только для администраторов.'); err.status = 403; throw err;
+    if (localRoleOfActor(user) !== 'techadmin') {
+      const err = new Error('Только для технического администратора.'); err.status = 403; throw err;
+    }
+    return user;
+  }
+  function localRequireModerator(token) {
+    const user = localActor(token);
+    if (!canModerateRole(localRoleOfActor(user))) {
+      const err = new Error('Только для модераторов, редакторов и администрации.'); err.status = 403; throw err;
     }
     return user;
   }
@@ -513,7 +559,7 @@ const ForumApi = (function () {
   function readLocalBranches() {
     let list = readJsonArray(LOCAL_BRANCHES_KEY).map(normalizeBranch).filter(Boolean);
     if (!list.some(b => b.id === 'general')) {
-      list.unshift({ id: 'general', name: 'Общий чат', createdBy: 'system', createdAt: new Date().toISOString() });
+      list.unshift({ id: 'general', name: 'Общий чат', description: 'Общий чат форума', createdBy: 'system', createdAt: new Date().toISOString() });
       writeJsonArray(LOCAL_BRANCHES_KEY, list);
     }
     list.sort((a, b) => (a.id === 'general' ? 0 : 1) - (b.id === 'general' ? 0 : 1) ||
@@ -526,7 +572,7 @@ const ForumApi = (function () {
       const raw = data && Array.isArray(data.branches) ? data.branches : [];
       const list = raw.map(normalizeBranch).filter(Boolean);
       if (!list.some(b => b.id === 'general')) {
-        list.unshift({ id: 'general', name: 'Общий чат', createdBy: 'system', createdAt: '' });
+        list.unshift({ id: 'general', name: 'Общий чат', description: 'Общий чат форума', createdBy: 'system', createdAt: '' });
       }
       return list;
     }
@@ -534,19 +580,22 @@ const ForumApi = (function () {
   }
   async function createBranch(input) {
     const name = String((input && input.name) || '').trim();
+    const description = String((input && input.description) || '').trim();
     if (!name) throw new Error('Название ветки не может быть пустым.');
     if (name.length > 60) throw new Error('Название ветки слишком длинное — максимум 60 символов.');
-    if (containsBad(name)) throw new Error('Название содержит недопустимые слова.');
+    if (description.length > 500) throw new Error('Описание ветки слишком длинное — максимум 500 символов.');
+    if (containsBad(name) || containsBad(description)) throw new Error('Название или описание содержит недопустимые слова.');
     if (API_BASE) {
-      const data = await fetchApi('POST', '/branches', { name }, { auth: true });
+      const data = await fetchApi('POST', '/branches', { name, description }, { auth: true });
       const branch = normalizeBranch(data && data.branch ? data.branch : data);
       if (!branch) throw new Error('Сервер вернул некорректный ответ.');
       return branch;
     }
     const actor = localActor();
+    if (!canCreateBranchRole(localRoleOfActor(actor))) throw new Error('Создавать ветки могут писатели, редакторы и администрация.');
     const list = readLocalBranches();
     if (list.some(b => b.name.toLowerCase() === name.toLowerCase())) throw new Error('Ветка с таким названием уже существует.');
-    const branch = { id: makeId('b'), name, createdBy: actor.nick, createdAt: new Date().toISOString() };
+    const branch = { id: makeId('b'), name, description, createdBy: actor.nick, createdAt: new Date().toISOString() };
     list.push(branch);
     writeJsonArray(LOCAL_BRANCHES_KEY, list);
     return branch;
@@ -559,7 +608,7 @@ const ForumApi = (function () {
       return { ok: true };
     }
     const actor = localActor();
-    if (localRoleOfActor(actor) !== 'admin') throw new Error('Удалять ветки может только администратор.');
+    if (!canDeleteBranchRole(localRoleOfActor(actor))) throw new Error('Удалять ветки могут редакторы и администрация.');
     const list = readLocalBranches();
     if (!list.some(b => b.id === id)) throw new Error('Ветка не найдена.');
     writeJsonArray(LOCAL_BRANCHES_KEY, list.filter(b => b.id !== id));
@@ -647,7 +696,7 @@ const ForumApi = (function () {
     if (idx < 0) throw new Error('Сообщение не найдено.');
     const msg = data.messages[idx];
     const role = localRoleOfActor(actor);
-    if (msg.nick.toLowerCase() !== nick.toLowerCase() && role !== 'editor' && role !== 'admin') {
+    if (msg.nick.toLowerCase() !== nick.toLowerCase() && !canModerateRole(role)) {
       throw new Error('Можно удалять только свои сообщения.');
     }
     data.messages.splice(idx, 1);
@@ -672,7 +721,7 @@ const ForumApi = (function () {
     const nick = String((input && input.nick) || '').trim();
     const role = String((input && input.role) || '').trim().toLowerCase();
     if (!nick) throw new Error('Не указан ник.');
-    if (ROLES.indexOf(role) < 0) throw new Error('Недопустимая роль. Доступны: user, editor, admin.');
+    if (ROLES.indexOf(role) < 0) throw new Error('Недопустимая роль. Доступны: techadmin, admin, editor, moderator, writer, user.');
     if (API_BASE) {
       const data = await fetchApi('POST', '/admin/set-role', { nick, role }, { auth: true });
       const u = data && data.user ? data.user : {};
@@ -682,28 +731,49 @@ const ForumApi = (function () {
     const users = readLocalUsers();
     const target = users.find(u => u.nick.toLowerCase() === nick.toLowerCase());
     if (!target) { const err = new Error('Пользователь не найден.'); err.status = 404; throw err; }
-    if (isAdminNick(target.nick) && role !== 'admin') throw new Error('Нельзя понизить администратора mifeks или grishanius.');
+    if (localRoleOfActor(target) === 'techadmin') throw new Error('Нельзя изменить роль технического администратора.');
+    if (role === 'techadmin') throw new Error('Технический администратор может быть только один — mifeks.');
     target.role = role;
     writeLocalUsers(users);
     return { nick: target.nick, role: roleFor(target.nick, target.role) };
   }
 
   /* ===== Заявки ===== */
+  const CONTACT_TYPES = ['discord', 'max', 'vk'];
   async function createApplication(input) {
-    const title = String((input && input.title) || '').trim();
-    const text = String((input && input.text) || '').trim();
-    if (!title) throw new Error('Укажи заголовок заявки.');
-    if (title.length > 120) throw new Error('Заголовок слишком длинный — максимум 120 символов.');
-    if (!text) throw new Error('Опиши суть заявки.');
-    if (text.length > MAX_MESSAGE) throw new Error('Текст заявки слишком длинный — максимум ' + MAX_MESSAGE + ' символов.');
-    if (containsBad(title) || containsBad(text)) throw new Error('Заявка содержит недопустимые слова.');
+    const contactType = String((input && (input.contactType || input.contact_type)) || '').trim().toLowerCase();
+    const contact = String((input && input.contact) || '').trim();
+    const robloxNick = String((input && (input.robloxNick || input.roblox_nick)) || '').trim();
+    const name = String((input && input.name) || '').trim();
+    const age = Number(String((input && input.age) == null ? '' : input.age).trim());
+    const why = String((input && input.why) || '').trim();
+    const about = String((input && input.about) || '').trim();
+    if (CONTACT_TYPES.indexOf(contactType) < 0) throw new Error('Выбери способ связи: Discord, MAX или VK.');
+    if (!contact) throw new Error('Укажи контакт для связи.');
+    if (contact.length > 200) throw new Error('Контакт слишком длинный — максимум 200 символов.');
+    if (!robloxNick) throw new Error('Укажи ник в Roblox Studio.');
+    if (robloxNick.length > 60) throw new Error('Ник в Roblox Studio слишком длинный.');
+    if (!name) throw new Error('Укажи имя.');
+    if (name.length > 100) throw new Error('Имя слишком длинное.');
+    if (!isFinite(age) || Math.floor(age) !== age || age < 13 || age > 100) throw new Error('Возраст должен быть числом от 13 до 100 лет.');
+    if (!why) throw new Error('Напиши, почему ты хочешь работать с нами.');
+    if (!about) throw new Error('Расскажи о себе.');
+    if (why.length > 2000) throw new Error('Ответ слишком длинный — максимум 2000 символов.');
+    if (about.length > 2000) throw new Error('Рассказ о себе слишком длинный — максимум 2000 символов.');
+    if (containsBad(contact) || containsBad(robloxNick) || containsBad(name) || containsBad(why) || containsBad(about)) {
+      throw new Error('Заявка содержит недопустимые слова.');
+    }
     if (API_BASE) {
-      const data = await fetchApi('POST', '/applications', { title, text }, { auth: true });
+      const data = await fetchApi('POST', '/applications', {
+        contact_type: contactType, contact: contact, roblox_nick: robloxNick,
+        name: name, age: age, why: why, about: about
+      }, { auth: false });
       return normalizeApplication(data && data.application ? data.application : data);
     }
-    const actor = localActor();
-    const app = { id: makeId('a'), nick: actor.nick, title, text, status: 'pending',
-      createdAt: new Date().toISOString(), decidedBy: '', decidedAt: '' };
+    const app = normalizeApplication({
+      id: makeId('a'), contact_type: contactType, contact, roblox_nick: robloxNick,
+      name, age, why, about, status: 'new', created_at: new Date().toISOString(), decided_by: ''
+    });
     const list = readJsonArray(LOCAL_APPS_KEY);
     list.push(app);
     writeJsonArray(LOCAL_APPS_KEY, list);
@@ -715,27 +785,27 @@ const ForumApi = (function () {
       return (data && Array.isArray(data.applications) ? data.applications : [])
         .map(normalizeApplication).filter(Boolean);
     }
-    localRequireAdmin();
+    localRequireModerator();
     return readJsonArray(LOCAL_APPS_KEY).map(normalizeApplication).filter(Boolean)
       .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   }
   async function decideApplication(input) {
     const id = String((input && input.id) || '').trim();
-    const decision = String((input && input.decision) || '').trim().toLowerCase();
-    const status = decision === 'approve' || decision === 'approved' ? 'approved' :
-      (decision === 'reject' || decision === 'rejected' ? 'rejected' : '');
-    if (!status) throw new Error('Решение должно быть approve или reject.');
+    const decisionRaw = String((input && (input.decision || input.status)) || '').trim().toLowerCase();
+    let status = '';
+    if (['approve', 'approved', 'accept', 'accepted'].indexOf(decisionRaw) >= 0) status = 'accepted';
+    else if (['reject', 'rejected'].indexOf(decisionRaw) >= 0) status = 'rejected';
+    if (!status) throw new Error('Решение должно быть accepted или rejected.');
     if (API_BASE) {
-      const data = await fetchApi('POST', '/applications/' + encodeURIComponent(id) + '/decide', { decision }, { auth: true });
+      const data = await fetchApi('POST', '/applications/' + encodeURIComponent(id) + '/decide', { status: status }, { auth: true });
       return normalizeApplication(data && data.application ? data.application : data);
     }
-    const actor = localRequireAdmin();
+    const actor = localRequireModerator();
     const list = readJsonArray(LOCAL_APPS_KEY);
     const found = list.find(a => a.id === id);
     if (!found) { const err = new Error('Заявка не найдена.'); err.status = 404; throw err; }
     found.status = status;
     found.decidedBy = actor.nick;
-    found.decidedAt = new Date().toISOString();
     writeJsonArray(LOCAL_APPS_KEY, list);
     return normalizeApplication(found);
   }
@@ -797,7 +867,7 @@ const ForumApi = (function () {
     const nick = String(targetNick || '').trim();
     if (!nick) throw new Error('Укажи ник пользователя.');
     if (API_BASE) {
-      const data = await fetchApi('POST', '/friends/request', { nick }, { auth: true });
+      const data = await fetchApi('POST', '/friends/add', { nick }, { auth: true });
       return data || { ok: true };
     }
     const actor = localActor();
@@ -806,14 +876,12 @@ const ForumApi = (function () {
     if (target.nick.toLowerCase() === actor.nick.toLowerCase()) throw new Error('Нельзя добавить себя в друзья.');
     const rows = localFriendRows();
     const rel = rows.filter(r =>
-      (String(r.nick).toLowerCase() === actor.nick.toLowerCase() && String(r.friend_nick).toLowerCase() === target.nick.toLowerCase()) ||
-      (String(r.nick).toLowerCase() === target.nick.toLowerCase() && String(r.friend_nick).toLowerCase() === actor.nick.toLowerCase()));
-    if (rel.some(r => r.status === 'accepted')) throw new Error('Вы уже друзья.');
-    if (rel.some(r => r.status === 'pending' && String(r.nick).toLowerCase() === actor.nick.toLowerCase())) throw new Error('Заявка уже отправлена.');
-    if (rel.some(r => r.status === 'pending' && String(r.nick).toLowerCase() === target.nick.toLowerCase())) throw new Error('Вам уже отправили заявку — примите её.');
-    rows.push({ nick: actor.nick, friend_nick: target.nick, status: 'pending', created_at: new Date().toISOString() });
+      String(r.nick).toLowerCase() === actor.nick.toLowerCase() && String(r.friend_nick).toLowerCase() === target.nick.toLowerCase());
+    if (rel.length) { const err = new Error('Пользователь уже в друзьях.'); err.status = 409; throw err; }
+    rows.push({ nick: actor.nick, friend_nick: target.nick, status: 'accepted', created_at: new Date().toISOString() });
+    rows.push({ nick: target.nick, friend_nick: actor.nick, status: 'accepted', created_at: new Date().toISOString() });
     localWriteFriendRows(rows);
-    return { ok: true };
+    return { ok: true, friend: localPublicFriend(target.nick) };
   }
   async function acceptFriendRequest(fromNick) {
     const nick = String(fromNick || '').trim();
@@ -892,13 +960,12 @@ const ForumApi = (function () {
   }
   async function createGroup(input) {
     const name = String((input && input.name) || '').trim();
-    const photo = validatePhoto(input && input.photo);
     const membersRaw = Array.isArray(input && input.members) ? input.members : [];
     if (!name) throw new Error('Название беседы не может быть пустым.');
     if (name.length > 80) throw new Error('Название беседы слишком длинное — максимум 80 символов.');
     if (containsBad(name)) throw new Error('Название содержит недопустимые слова.');
     if (API_BASE) {
-      const data = await fetchApi('POST', '/groups', { name, photo, members: membersRaw }, { auth: true });
+      const data = await fetchApi('POST', '/groups', { name, members: membersRaw }, { auth: true });
       const group = normalizeGroup(data && data.group ? data.group : data);
       if (!group) throw new Error('Сервер вернул некорректный ответ.');
       return group;
@@ -911,8 +978,8 @@ const ForumApi = (function () {
       if (!user) throw new Error('Участник ' + candidate + ' не найден.');
       if (!seen.has(user.nick.toLowerCase())) { seen.add(user.nick.toLowerCase()); members.push(user.nick); }
     });
-    if (members.length > 50) throw new Error('В беседе может быть не больше 50 участников.');
-    const group = { id: makeId('g'), name, owner: actor.nick, photo, members, createdAt: new Date().toISOString() };
+    if (members.length > 100) throw new Error('В беседе может быть не больше 100 участников.');
+    const group = { id: makeId('g'), name, owner: actor.nick, createdBy: actor.nick, members, createdAt: new Date().toISOString() };
     const list = localGroups();
     list.push(group);
     localWriteGroups(list);
@@ -928,7 +995,7 @@ const ForumApi = (function () {
     const list = localGroups();
     const group = list.find(g => g.id === id);
     if (!group) { const err = new Error('Беседа не найдена.'); err.status = 404; throw err; }
-    if (group.owner.toLowerCase() !== actor.nick.toLowerCase() && localRoleOfActor(actor) !== 'admin') {
+    if (group.owner.toLowerCase() !== actor.nick.toLowerCase() && ['techadmin', 'admin'].indexOf(localRoleOfActor(actor)) < 0) {
       const err = new Error('Удалить беседу может только владелец или администратор.'); err.status = 403; throw err;
     }
     localWriteGroups(list.filter(g => g.id !== id));
@@ -1007,9 +1074,15 @@ const ForumApi = (function () {
   }
   async function sendGroupMessage(input) {
     const groupId = String((input && input.groupId) || '').trim();
-    const text = validateMessageText(input && input.text);
+    const textRaw = String((input && input.text) || '').trim();
+    const photo = validateGroupPhoto(input && input.photo);
+    if (!textRaw && !photo) throw new Error('Сообщение не может быть пустым.');
+    if (textRaw.length > MAX_MESSAGE) throw new Error('Сообщение слишком длинное — максимум ' + MAX_MESSAGE + ' символов.');
+    if (textRaw && containsBad(textRaw)) throw new Error('Сообщение содержит недопустимые слова');
     if (API_BASE) {
-      const data = await fetchApi('POST', '/groups/' + encodeURIComponent(groupId) + '/messages', { text }, { auth: true });
+      const body = { text: textRaw };
+      if (photo) body.photo = photo;
+      const data = await fetchApi('POST', '/groups/' + encodeURIComponent(groupId) + '/messages', body, { auth: true });
       const msg = normalizeGroupMessage(data && data.message ? data.message : data);
       if (!msg) throw new Error('Сервер вернул пустой ответ.');
       return msg;
@@ -1019,7 +1092,7 @@ const ForumApi = (function () {
     if (!group) { const err = new Error('Беседа не найдена.'); err.status = 404; throw err; }
     if (!localGroupHasMember(group, actor.nick)) { const err = new Error('Вы не участник этой беседы.'); err.status = 403; throw err; }
     const msg = normalizeGroupMessage({ id: makeId('gm'), groupId, nick: actor.nick,
-      role: localRoleOfActor(actor), text, createdAt: new Date().toISOString() });
+      role: localRoleOfActor(actor), text: textRaw, photo: photo, createdAt: new Date().toISOString() });
     const list = localGroupMessages();
     list.push(msg);
     writeJsonArray(LOCAL_GROUP_MESSAGES_KEY, list);
@@ -1031,14 +1104,23 @@ const ForumApi = (function () {
     STORAGE_KEY,
     TOKEN_KEY,
     NICK_KEY,
+    TECHADMIN_NICK,
     EDITOR_NICKS,
     ADMIN_NICKS,
     ROLES,
+    ROLES_ASSIGNABLE,
     REACTIONS,
     MAX_MESSAGE,
     MAX_PHOTO,
+    MAX_GROUP_PHOTO_IN,
     isEditorNick,
     isAdminNick,
+    isTechAdminNick,
+    roleFor,
+    canCreateBranchRole,
+    canDeleteBranchRole,
+    canModerateRole,
+    canViewUsersRole,
     getToken,
     getNick,
     setToken,
