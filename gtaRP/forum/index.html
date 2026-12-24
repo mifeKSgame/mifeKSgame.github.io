@@ -35,14 +35,10 @@
         </a>
 
         <nav class="f-nav" aria-label="Навигация форума">
-          <a href="#rules">Правила</a>
-          <a href="#chat">Общий чат</a>
-          <a href="#branches">Ветки</a>
-          <a href="#applications">Заявки</a>
-          <a href="#friends">Друзья</a>
-          <a href="#groups">Беседы</a>
-          <a href="#admin-panel" data-admin-only hidden>Админ-панель</a>
-          <a href="https://mifeksgame.github.io/">На сайт</a>
+          <a href="#forum-home" data-forum-nav="home">Главная</a>
+          <a href="#forum-sections" data-forum-nav="sections">Форумы</a>
+          <a href="#forum-users" data-forum-nav="users">Пользователи</a>
+          <a href="#chat" data-forum-nav="chat">Общий чат</a>
         </nav>
 
         <div class="f-header-actions">
@@ -83,6 +79,9 @@
       </div>
 
       <div class="f-burger-menu" id="burger-menu" hidden>
+        <a href="#forum-home" data-forum-nav="home">Главная</a>
+        <a href="#forum-sections" data-forum-nav="sections">Форумы</a>
+        <a href="#forum-users" data-forum-nav="users">Пользователи</a>
         <a href="#rules">Правила</a>
         <a href="#chat">Общий чат</a>
         <a href="#branches">Ветки</a>
@@ -95,14 +94,137 @@
     </header>
 
     <main class="f-main">
-      <section class="f-intro">
+      <section class="f-intro f-hero-compact">
         <p class="f-label">Сообщество «Свободный Город» · плейс по РП</p>
         <h1>Форум</h1>
         <p class="f-lead">
-          Правила сообщества, ветки общего чата, заявки администрации, друзья и беседы в одном месте.
-          Читать можно всем, а писать, отвечать и ставить реакции — после входа или регистрации.
+          Разделы и темы сообщества, общий чат, заявки, друзья и беседы в одном месте.
+          Читать можно всем, а создавать темы и отвечать — после входа или регистрации.
         </p>
       </section>
+
+      <div id="forum-home" class="f-forum-view">
+        <div class="f-forum-layout">
+          <section class="f-glass f-forum-sections" id="forum-sections" aria-labelledby="forum-sections-title">
+            <div class="f-forum-head">
+              <div>
+                <p class="f-label">Форумы</p>
+                <h2 id="forum-sections-title">Разделы форума</h2>
+              </div>
+              <span class="f-forum-chip" id="forum-sections-count">—</span>
+            </div>
+            <div id="forum-sections-list" class="f-forum-list" aria-live="polite">
+              <div class="f-list-empty">Загружаю разделы…</div>
+            </div>
+          </section>
+
+          <aside class="f-forum-side">
+            <section class="f-glass f-forum-block" id="forum-stats" aria-labelledby="forum-stats-title">
+              <div class="f-forum-head f-forum-head-sm">
+                <h2 id="forum-stats-title">Статистика форума</h2>
+              </div>
+              <div class="f-stats-grid">
+                <div class="f-stat-box"><strong id="stat-topics">—</strong><span>Тем</span></div>
+                <div class="f-stat-box"><strong id="stat-posts">—</strong><span>Сообщений</span></div>
+                <div class="f-stat-box"><strong id="stat-users">—</strong><span>Участников</span></div>
+                <div class="f-stat-box f-stat-newest"><strong id="stat-newest">—</strong><span>Новый участник</span></div>
+              </div>
+            </section>
+
+            <section class="f-glass f-forum-block" id="forum-last" aria-labelledby="forum-last-title">
+              <div class="f-forum-head f-forum-head-sm">
+                <h2 id="forum-last-title">Последние темы</h2>
+              </div>
+              <div id="forum-last-topics" class="f-last-topics" aria-live="polite">
+                <div class="f-list-empty">Пока нет тем</div>
+              </div>
+            </section>
+
+            <section class="f-glass f-forum-block" id="forum-visitors" aria-labelledby="forum-visitors-title">
+              <div class="f-forum-head f-forum-head-sm">
+                <h2 id="forum-visitors-title">Текущие посетители</h2>
+                <span class="f-forum-chip" id="online-total">0</span>
+              </div>
+              <div id="forum-online-list" class="f-online-list" aria-live="polite">
+                <span class="f-list-empty">Никого нет онлайн</span>
+              </div>
+              <p class="f-hint f-online-note">Гости: <span id="online-guests">0</span> · обновляется автоматически</p>
+            </section>
+          </aside>
+        </div>
+
+        <section class="f-glass f-forum-block f-forum-users-card" id="forum-users" aria-labelledby="forum-users-title">
+          <div class="f-forum-head">
+            <div>
+              <p class="f-label">Сообщество</p>
+              <h2 id="forum-users-title">Пользователи</h2>
+            </div>
+          </div>
+          <p class="f-hint">Пользователи онлайн и новые участники форума. Друзья, заявки и личные беседы — в разделах ниже.</p>
+          <div id="forum-users-list" class="f-online-list f-users-list" aria-live="polite">
+            <span class="f-list-empty">Загружаю пользователей…</span>
+          </div>
+        </section>
+      </div>
+
+      <div id="forum-section" class="f-forum-view" hidden>
+        <div class="f-forum-toolbar">
+          <button type="button" class="f-btn f-btn-ghost f-btn-sm" data-action="forum-home">← Все разделы</button>
+          <button type="button" class="f-btn f-btn-lime f-btn-sm" id="new-topic-btn" hidden>+ Новая тема</button>
+        </div>
+        <section class="f-glass f-forum-section-head">
+          <p class="f-label" id="forum-section-label">Раздел</p>
+          <h2 id="forum-section-title">—</h2>
+          <p class="f-hint" id="forum-section-desc"></p>
+        </section>
+        <form id="new-topic-form" class="f-glass f-forum-form" hidden novalidate>
+          <p class="f-label">Новая тема</p>
+          <label class="f-field" for="new-topic-title">
+            <span>Название темы</span>
+            <input id="new-topic-title" name="title" type="text" maxlength="120" placeholder="Коротко о теме" autocomplete="off" required />
+          </label>
+          <label class="f-field" for="new-topic-text">
+            <span>Текст темы</span>
+            <textarea id="new-topic-text" name="text" rows="5" maxlength="1000" placeholder="Расскажи подробнее…" required></textarea>
+          </label>
+          <p class="f-error" id="new-topic-error" role="alert" hidden></p>
+          <div class="f-form-actions">
+            <button type="submit" class="f-btn f-btn-lime" id="new-topic-submit">Опубликовать тему</button>
+            <button type="button" class="f-btn f-btn-ghost" id="new-topic-cancel">Отмена</button>
+          </div>
+        </form>
+        <section class="f-glass f-forum-topics-card">
+          <div id="forum-topics-list" class="f-forum-topics" aria-live="polite">
+            <div class="f-list-empty">Загружаю темы…</div>
+          </div>
+        </section>
+      </div>
+
+      <div id="forum-topic" class="f-forum-view" hidden>
+        <div class="f-forum-toolbar">
+          <button type="button" class="f-btn f-btn-ghost f-btn-sm" data-action="forum-back-section">← Назад в раздел</button>
+          <button type="button" class="f-btn f-btn-ghost f-btn-sm" data-action="forum-home">Все разделы</button>
+        </div>
+        <section class="f-glass f-forum-topic-head">
+          <p class="f-label" id="forum-topic-section">—</p>
+          <h2 id="forum-topic-title">—</h2>
+          <p class="f-hint" id="forum-topic-meta"></p>
+        </section>
+        <section class="f-glass f-forum-posts-card">
+          <div id="forum-posts-list" class="f-forum-posts" aria-live="polite"></div>
+        </section>
+        <form id="forum-reply-form" class="f-glass f-forum-form" novalidate>
+          <label class="f-field" for="forum-reply-text">
+            <span>Ответить в теме</span>
+            <textarea id="forum-reply-text" name="text" rows="4" maxlength="1000" placeholder="Твой ответ…" required></textarea>
+          </label>
+          <p class="f-error" id="forum-reply-error" role="alert" hidden></p>
+          <div class="f-form-actions">
+            <button type="submit" class="f-btn f-btn-lime" id="forum-reply-submit">Отправить ответ</button>
+          </div>
+        </form>
+        <p id="forum-reply-login-hint" class="f-hint" hidden>Войди, чтобы ответить в теме.</p>
+      </div>
 
       <div class="f-grid">
         <section class="f-card f-rules" id="rules" aria-labelledby="rules-title">
