@@ -55,6 +55,22 @@
   let moderationPhotos = [];
   let myApplications = [];
 
+  let forumView = 'home';
+  let forumSections = [];
+  let forumHomeLoaded = false;
+  let forumLoading = false;
+  let activeForumSection = '';
+  let forumTopics = [];
+  let activeForumTopicId = '';
+  let activeForumTopic = null;
+  let forumPosts = [];
+  let forumStatsCache = null;
+  let forumOnline = { users: [], count: 0, guests: 0, items: [] };
+  let forumSectionsError = '';
+  let forumTopicsError = '';
+  let forumTopicError = '';
+  let forumSending = false;
+
   const ui = {};
 
   function $(id) { return document.getElementById(id); }
@@ -205,6 +221,7 @@
     renderBranches();
     renderFriends();
     renderGroups();
+    updateForumUserState();
   }
   function branchPlaceholder() {
     const branch = branches.find(function (b) { return b.id === currentBranch; });
@@ -1818,6 +1835,23 @@
     });
     if (ui.appManageList) ui.appManageList.addEventListener('click', handleApplicationListClick);
     if (ui.photoModerationList) ui.photoModerationList.addEventListener('click', handlePhotoModerationClick);
+    document.addEventListener('click', handleForumClick);
+    if (ui.newTopicBtn) ui.newTopicBtn.addEventListener('click', function () {
+      if (!forumCanCreateTopic(activeForumSection)) {
+        showToast('Создавать темы в этом разделе может только редактор, модератор или администрация.', true);
+        return;
+      }
+      if (ui.newTopicForm) {
+        ui.newTopicForm.hidden = !ui.newTopicForm.hidden;
+        if (!ui.newTopicForm.hidden) ui.newTopicTitle.focus();
+      }
+    });
+    if (ui.newTopicCancel) ui.newTopicCancel.addEventListener('click', function () {
+      if (ui.newTopicForm) ui.newTopicForm.hidden = true;
+      setError(ui.newTopicError, '');
+    });
+    if (ui.newTopicForm) ui.newTopicForm.addEventListener('submit', submitNewTopic);
+    if (ui.forumReplyForm) ui.forumReplyForm.addEventListener('submit', submitForumReply);
     if (ui.myApplicationsList) ui.myApplicationsList.addEventListener('click', function (e) {
       const btn = e.target.closest ? e.target.closest('button[data-action="save-contact"]') : null;
       if (btn && btn.getAttribute('data-id')) handleSaveContact(btn.getAttribute('data-id'));
@@ -1898,6 +1932,395 @@
     }, POLL_MS);
   }
 
+  /* ===== Классический форум: разделы, темы, ответы ===== */
+  const FORUM_NEWS_ROLES = ['techadmin', 'admin', 'editor', 'moderator'];
+  const FORUM_SECTION_ICONS = {
+    news: 'Н', help: '?', knowledge: 'Б', rules: 'П', community: 'О', suggestions: 'И'
+  };
+  function forumSectionById(id) {
+    return forumSections.find(function (sec) { return sec.id === id; }) || null;
+  }
+  function forumCanCreateTopic(sectionId) {
+    if (!currentUser) return false;
+    if (!sectionId) return false;
+    if (sectionId === 'news' && FORUM_NEWS_ROLES.indexOf(userRole(currentUser)) < 0) return false;
+    return true;
+  }
+  function setForumView(view) {
+    forumView = view;
+    if (ui.forumHome) ui.forumHome.hidden = view !== 'home';
+    if (ui.forumSection) ui.forumSection.hidden = view !== 'section';
+    if (ui.forumTopic) ui.forumTopic.hidden = view !== 'topic';
+    updateForumUserState();
+  }
+  function updateForumUserState() {
+    if (!ui.forumHome) return;
+    const canCreate = forumView === 'section' && activeForumSection && forumCanCreateTopic(activeForumSection);
+    if (ui.newTopicBtn) ui.newTopicBtn.hidden = !canCreate;
+    if (ui.newTopicForm && !canCreate) ui.newTopicForm.hidden = true;
+    const logged = !!currentUser;
+    if (ui.forumReplyForm) ui.forumReplyForm.hidden = !logged;
+    if (ui.forumReplyLoginHint) ui.forumReplyLoginHint.hidden = logged;
+    if (forumView === 'home' && !forumHomeLoaded) loadForumHome();
+  }
+  function forumSectionItemHtml(sec) {
+    const lt = sec.lastTopic;
+    const lastHtml = lt
+      ? '<span class="f-forum-last-title">' + esc(lt.title) + '</span>' +
+        '<span class="f-forum-last-meta">' + esc(lt.author || 'Автор') + ' · ' + esc(formatTime(lt.lastAt || lt.createdAt)) +
+        (lt.replies ? ' · ' + esc(lt.replies) + ' отв.' : '') + '</span>'
+      : '<span class="f-forum-last-empty">Пока нет тем — начни обсуждение</span>';
+    return (
+      '<button type="button" class="f-forum-section-item" data-action="open-section" data-id="' + esc(sec.id) + '">' +
+        '<span class="f-forum-section-icon" aria-hidden="true">' + esc(FORUM_SECTION_ICONS[sec.id] || '💬') + '</span>' +
+        '<span class="f-forum-section-main">' +
+          '<strong class="f-forum-section-name">' + esc(sec.name) + '</strong>' +
+          '<span class="f-forum-section-desc">' + esc(sec.description || '') + '</span>' +
+        '</span>' +
+        '<span class="f-forum-section-counts">' +
+          '<span><b>' + esc(sec.topicsCount || 0) + '</b> тем</span>' +
+          '<span><b>' + esc(sec.messagesCount || 0) + '</b> сообщений</span>' +
+        '</span>' +
+        '<span class="f-forum-last">' + lastHtml + '</span>' +
+      '</button>'
+    );
+  }
+  function renderForumHome() {
+    if (!ui.forumSectionsList) return;
+    if (forumLoading && !forumHomeLoaded) {
+      ui.forumSectionsList.innerHTML = '<div class="f-list-empty">Загружаю разделы…</div>';
+    } else if (forumSectionsError) {
+      ui.forumSectionsList.innerHTML = '<div class="f-list-empty">' + esc(forumSectionsError) + '</div>';
+    } else if (!forumSections.length) {
+      ui.forumSectionsList.innerHTML = '<div class="f-list-empty">Разделы пока не созданы.</div>';
+    } else {
+      ui.forumSectionsList.innerHTML = forumSections.map(forumSectionItemHtml).join('');
+    }
+    if (ui.forumSectionsCount) {
+      ui.forumSectionsCount.textContent = forumSections.length ? forumSections.length + ' разделов' : '—';
+    }
+    // Последние темы по всем разделам
+    if (ui.forumLastTopics) {
+      const last = [];
+      forumSections.forEach(function (sec) {
+        if (sec.lastTopic && sec.lastTopic.id) {
+          last.push({ sec: sec, topic: sec.lastTopic });
+        }
+      });
+      last.sort(function (a, b) {
+        return String(b.topic.lastAt || b.topic.createdAt || '').localeCompare(String(a.topic.lastAt || a.topic.createdAt || ''));
+      });
+      if (!last.length) {
+        ui.forumLastTopics.innerHTML = '<div class="f-list-empty">Пока нет тем — стань первым автором.</div>';
+      } else {
+        ui.forumLastTopics.innerHTML = last.slice(0, 8).map(function (item) {
+          const t = item.topic;
+          return (
+            '<button type="button" class="f-last-topic" data-action="open-topic" data-id="' + esc(t.id) + '">' +
+              '<span class="f-last-topic-title">' + esc(t.title) + '</span>' +
+              '<span class="f-last-topic-meta">' + esc(item.sec.name) + ' · ' + esc(t.author || 'Автор') + ' · ' + esc(formatTime(t.lastAt || t.createdAt)) +
+              (t.replies ? ' · ' + esc(t.replies) + ' отв.' : '') + '</span>' +
+            '</button>'
+          );
+        }).join('');
+      }
+    }
+    // Статистика
+    const st = forumStatsCache;
+    if (st) {
+      if (ui.statTopics) ui.statTopics.textContent = String(st.topics || 0);
+      if (ui.statPosts) ui.statPosts.textContent = String(st.posts || 0);
+      if (ui.statUsers) ui.statUsers.textContent = String(st.users || 0);
+      if (ui.statNewest) ui.statNewest.textContent = st.newestUser || '—';
+    }
+    renderForumOnline();
+  }
+  function forumOnlineChipHtml(item) {
+    const nick = typeof item === 'string' ? item : (item.nick || '');
+    const role = typeof item === 'string' ? roleNorm('', nick) : roleNorm(item.role, nick);
+    return (
+      '<span class="f-online-chip" data-role="' + esc(role) + '">' +
+        '<span class="f-online-avatar" aria-hidden="true">' + esc(initialOf(nick)) + '</span>' +
+        '<span class="f-online-nick">' + esc(nick) + '</span>' +
+        '<span class="f-online-role">' + esc(roleLabel(role)) + '</span>' +
+      '</span>'
+    );
+  }
+  function renderForumOnline() {
+    const list = Array.isArray(forumOnline.users) ? forumOnline.users : [];
+    const count = Number(forumOnline.count != null ? forumOnline.count : list.length) || 0;
+    onlineCount = count;
+    if (ui.onlineCount) ui.onlineCount.textContent = String(count);
+    if (ui.onlineTotal) ui.onlineTotal.textContent = String(count);
+    if (ui.onlineGuests) ui.onlineGuests.textContent = String(Number(forumOnline.guests || 0) || 0);
+    if (ui.forumOnlineList) {
+      ui.forumOnlineList.innerHTML = list.length
+        ? list.map(forumOnlineChipHtml).join('')
+        : '<span class="f-list-empty">Никого нет онлайн</span>';
+    }
+    if (ui.forumUsersList) {
+      const seen = {};
+      const chips = [];
+      list.forEach(function (nick) { seen[nick.toLowerCase()] = true; });
+      const items = Array.isArray(forumOnline.items) && forumOnline.items.length
+        ? forumOnline.items
+        : list.map(function (n) { return { nick: n, role: roleNorm('', n) }; });
+      items.forEach(function (it) {
+        if (it && it.nick) chips.push(forumOnlineChipHtml(it));
+      });
+      const newest = forumStatsCache && forumStatsCache.newestUser;
+      if (newest && !seen[String(newest).toLowerCase()]) {
+        chips.push(forumOnlineChipHtml({ nick: newest, role: roleNorm('', newest) }));
+      }
+      ui.forumUsersList.innerHTML = chips.length
+        ? chips.join('')
+        : '<span class="f-list-empty">Пользователей пока нет</span>';
+    }
+  }
+  async function loadForumHome(force) {
+    if (forumLoading) return;
+    forumLoading = true;
+    if (!forumHomeLoaded) renderForumHome();
+    try {
+      const results = await Promise.all([
+        ForumApi.listSections(),
+        ForumApi.getForumStats(),
+        ForumApi.getOnline()
+      ]);
+      forumSections = Array.isArray(results[0]) ? results[0] : [];
+      forumStatsCache = results[1] || { topics: 0, posts: 0, users: 0, newestUser: '' };
+      forumOnline = results[2] || { users: [], count: 0, guests: 0, items: [] };
+      forumSectionsError = '';
+      forumHomeLoaded = true;
+    } catch (err) {
+      forumSectionsError = (err && err.message) || 'Не удалось загрузить разделы форума.';
+      forumHomeLoaded = false;
+    } finally {
+      forumLoading = false;
+      renderForumHome();
+    }
+  }
+  function forumSectionHeader() {
+    const sec = forumSectionById(activeForumSection);
+    if (ui.forumSectionTitle) ui.forumSectionTitle.textContent = sec ? sec.name : 'Раздел';
+    if (ui.forumSectionLabel) ui.forumSectionLabel.textContent = sec ? ('Раздел · ' + sec.name) : 'Раздел';
+    if (ui.forumSectionDesc) {
+      let desc = sec ? (sec.description || '') : '';
+      if (activeForumSection === 'news' && currentUser && !forumCanCreateTopic('news')) {
+        desc += (desc ? ' · ' : '') + 'Темы в «Новостях» создают только редакторы, модераторы и администрация.';
+      }
+      if (activeForumSection === 'news' && !currentUser) {
+        desc += (desc ? ' · ' : '') + 'Темы в «Новостях» создают только редакторы, модераторы и администрация.';
+      }
+      ui.forumSectionDesc.textContent = desc;
+    }
+  }
+  function renderForumTopics() {
+    if (!ui.forumTopicsList) return;
+    if (forumTopicsError) {
+      ui.forumTopicsList.innerHTML = '<div class="f-list-empty">' + esc(forumTopicsError) + '</div>';
+      return;
+    }
+    if (!forumTopics.length) {
+      ui.forumTopicsList.innerHTML = '<div class="f-list-empty">Пока нет тем — стань первым автором!</div>';
+      return;
+    }
+    ui.forumTopicsList.innerHTML = forumTopics.map(function (t) {
+      return (
+        '<button type="button" class="f-forum-topic-item" data-action="open-topic" data-id="' + esc(t.id) + '">' +
+          '<span class="f-topic-avatar" aria-hidden="true">' + esc(initialOf(t.author)) + '</span>' +
+          '<span class="f-topic-main">' +
+            '<strong class="f-topic-title">' + esc(t.title) + '</strong>' +
+            '<span class="f-topic-meta">Автор: ' + esc(t.author || '—') + ' · ' + esc(formatTime(t.createdAt)) + '</span>' +
+          '</span>' +
+          '<span class="f-topic-stats">' +
+            '<span class="f-topic-replies">' + esc(t.replies || 0) + ' отв.</span>' +
+            '<span class="f-topic-last">Последний: ' + esc(formatTime(t.lastAt || t.createdAt)) + '</span>' +
+          '</span>' +
+        '</button>'
+      );
+    }).join('');
+  }
+  async function loadForumTopics(sectionId) {
+    forumTopicsError = '';
+    forumTopics = [];
+    if (ui.forumTopicsList) ui.forumTopicsList.innerHTML = '<div class="f-list-empty">Загружаю темы…</div>';
+    try {
+      const list = await ForumApi.listTopics(sectionId, 50);
+      if (activeForumSection !== sectionId) return;
+      forumTopics = Array.isArray(list) ? list : [];
+    } catch (err) {
+      forumTopicsError = (err && err.message) || 'Не удалось загрузить темы.';
+    }
+    renderForumTopics();
+  }
+  function openForumSection(sectionId) {
+    activeForumSection = sectionId;
+    activeForumTopicId = '';
+    activeForumTopic = null;
+    forumTopics = [];
+    forumTopicsError = '';
+    setForumView('section');
+    forumSectionHeader();
+    if (ui.newTopicForm) ui.newTopicForm.hidden = true;
+    setError(ui.newTopicError, '');
+    loadForumTopics(sectionId);
+    if (ui.forumSection) ui.forumSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function forumPostHtml(post, index) {
+    const role = roleNorm(post.role, post.nick);
+    return (
+      '<article class="f-forum-post" data-post-id="' + esc(post.id) + '">' +
+        '<div class="f-forum-post-head">' +
+          '<span class="f-forum-post-avatar" aria-hidden="true">' + esc(initialOf(post.nick)) + '</span>' +
+          '<span class="f-forum-post-author">' +
+            '<strong>' + esc(post.nick || 'Гость') + '</strong>' +
+            '<span class="f-role-badge" data-role="' + esc(role) + '">' + esc(roleLabel(role)) + '</span>' +
+          '</span>' +
+          '<span class="f-forum-post-date">' + esc(formatTime(post.createdAt)) + '</span>' +
+        '</div>' +
+        '<div class="f-forum-post-text">' + esc(post.text || '') + '</div>' +
+        (index === 0 ? '<span class="f-forum-post-badge">Автор темы</span>' : '') +
+      '</article>'
+    );
+  }
+  function renderForumTopic() {
+    if (!ui.forumPostsList) return;
+    const t = activeForumTopic;
+    if (!t) {
+      ui.forumPostsList.innerHTML = '<div class="f-list-empty">' + esc(forumTopicError || 'Загружаю тему…') + '</div>';
+      return;
+    }
+    const sec = forumSectionById(t.sectionId);
+    if (ui.forumTopicSection) ui.forumTopicSection.textContent = sec ? sec.name : (t.sectionName || 'Тема форума');
+    if (ui.forumTopicTitle) ui.forumTopicTitle.textContent = t.title || '—';
+    if (ui.forumTopicMeta) {
+      ui.forumTopicMeta.textContent = 'Автор: ' + (t.author || '—') + ' · создана ' + formatTime(t.createdAt) +
+        ' · ' + (t.replies || 0) + ' ответов';
+    }
+    if (forumTopicError) {
+      ui.forumPostsList.innerHTML = '<div class="f-list-empty">' + esc(forumTopicError) + '</div>';
+      return;
+    }
+    if (!forumPosts.length) {
+      ui.forumPostsList.innerHTML = '<div class="f-list-empty">В теме пока нет сообщений.</div>';
+      return;
+    }
+    ui.forumPostsList.innerHTML = forumPosts.map(forumPostHtml).join('');
+  }
+  async function loadForumTopic(topicId) {
+    forumTopicError = '';
+    forumPosts = [];
+    activeForumTopic = null;
+    if (ui.forumPostsList) ui.forumPostsList.innerHTML = '<div class="f-list-empty">Загружаю тему…</div>';
+    renderForumTopic();
+    try {
+      const data = await ForumApi.getTopic(topicId);
+      if (activeForumTopicId !== topicId) return;
+      activeForumTopic = data.topic;
+      forumPosts = Array.isArray(data.posts) ? data.posts : [];
+    } catch (err) {
+      forumTopicError = (err && err.message) || 'Не удалось загрузить тему.';
+    }
+    renderForumTopic();
+    updateForumUserState();
+  }
+  function openForumTopic(topicId) {
+    activeForumTopicId = topicId;
+    setForumView('topic');
+    if (ui.forumTopic) ui.forumTopic.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    loadForumTopic(topicId);
+  }
+  function showForumHomeScroll(targetId) {
+    setForumView('home');
+    if (!forumHomeLoaded) loadForumHome();
+    if (targetId) {
+      const el = $(targetId);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+  async function submitNewTopic(e) {
+    if (e) e.preventDefault();
+    setError(ui.newTopicError, '');
+    if (!currentUser) { showToast('Войди, чтобы создать тему.', true); return; }
+    if (!activeForumSection) return;
+    if (!forumCanCreateTopic(activeForumSection)) {
+      setError(ui.newTopicError, 'Темы в этом разделе может создавать только редактор, модератор или администрация.');
+      return;
+    }
+    const title = (ui.newTopicTitle.value || '').trim();
+    const text = (ui.newTopicText.value || '').trim();
+    if (!title) { setError(ui.newTopicError, 'Введи название темы.'); ui.newTopicTitle.focus(); return; }
+    if (!text) { setError(ui.newTopicError, 'Введи текст темы.'); ui.newTopicText.focus(); return; }
+    if (forumSending) return;
+    forumSending = true;
+    ui.newTopicSubmit.disabled = true;
+    try {
+      const topic = await ForumApi.createTopic(activeForumSection, { title: title, text: text });
+      ui.newTopicTitle.value = '';
+      ui.newTopicText.value = '';
+      if (ui.newTopicForm) ui.newTopicForm.hidden = true;
+      showToast('Тема опубликована.');
+      await loadForumHome(true);
+      openForumTopic(topic.id);
+    } catch (err) {
+      if (!handleUnauthorized(err)) setError(ui.newTopicError, (err && err.message) || 'Не удалось создать тему.');
+    } finally {
+      forumSending = false;
+      ui.newTopicSubmit.disabled = false;
+    }
+  }
+  async function submitForumReply(e) {
+    if (e) e.preventDefault();
+    setError(ui.forumReplyError, '');
+    if (!currentUser) { showToast('Войди, чтобы ответить в теме.', true); return; }
+    if (!activeForumTopicId) return;
+    const text = (ui.forumReplyText.value || '').trim();
+    if (!text) { setError(ui.forumReplyError, 'Введи текст ответа.'); ui.forumReplyText.focus(); return; }
+    if (forumSending) return;
+    forumSending = true;
+    ui.forumReplySubmit.disabled = true;
+    try {
+      await ForumApi.createPost(activeForumTopicId, { text: text });
+      ui.forumReplyText.value = '';
+      showToast('Ответ отправлен.');
+      await loadForumTopic(activeForumTopicId);
+      loadForumHome(true);
+    } catch (err) {
+      if (!handleUnauthorized(err)) setError(ui.forumReplyError, (err && err.message) || 'Не удалось отправить ответ.');
+    } finally {
+      forumSending = false;
+      ui.forumReplySubmit.disabled = false;
+    }
+  }
+  function handleForumClick(e) {
+    const nav = e.target.closest ? e.target.closest('[data-forum-nav]') : null;
+    if (nav) {
+      const key = nav.getAttribute('data-forum-nav');
+      if (key === 'home') { e.preventDefault(); setBurgerOpen(false); showForumHomeScroll(null); return; }
+      if (key === 'sections') { e.preventDefault(); setBurgerOpen(false); showForumHomeScroll('forum-sections'); return; }
+      if (key === 'users') { e.preventDefault(); setBurgerOpen(false); showForumHomeScroll('forum-users'); return; }
+      if (key === 'chat') { setBurgerOpen(false); return; }
+    }
+    const btn = e.target.closest ? e.target.closest('[data-action]') : null;
+    if (!btn) return;
+    const action = btn.getAttribute('data-action');
+    if (action === 'open-section') {
+      const id = btn.getAttribute('data-id');
+      if (id) openForumSection(id);
+    } else if (action === 'open-topic') {
+      const id = btn.getAttribute('data-id');
+      if (id) openForumTopic(id);
+    } else if (action === 'forum-home') {
+      showForumHomeScroll(null);
+    } else if (action === 'forum-back-section') {
+      if (activeForumSection) openForumSection(activeForumSection);
+      else showForumHomeScroll('forum-sections');
+    }
+  }
+
   function cacheDom() {
     ui.themeButtons = Array.from(document.querySelectorAll('[data-theme-set]'));
     ui.burgerBtn = $('burger-btn');
@@ -1915,6 +2338,40 @@
     ui.chatExpandBtn = $('chat-expand-btn');
     ui.chatBackBtn = $('chat-back-btn');
     ui.onlineCount = $('online-count');
+    ui.forumHome = $('forum-home');
+    ui.forumSection = $('forum-section');
+    ui.forumTopic = $('forum-topic');
+    ui.forumSectionsList = $('forum-sections-list');
+    ui.forumSectionsCount = $('forum-sections-count');
+    ui.forumLastTopics = $('forum-last-topics');
+    ui.forumOnlineList = $('forum-online-list');
+    ui.forumUsersList = $('forum-users-list');
+    ui.onlineTotal = $('online-total');
+    ui.onlineGuests = $('online-guests');
+    ui.statTopics = $('stat-topics');
+    ui.statPosts = $('stat-posts');
+    ui.statUsers = $('stat-users');
+    ui.statNewest = $('stat-newest');
+    ui.forumSectionTitle = $('forum-section-title');
+    ui.forumSectionLabel = $('forum-section-label');
+    ui.forumSectionDesc = $('forum-section-desc');
+    ui.forumTopicsList = $('forum-topics-list');
+    ui.newTopicBtn = $('new-topic-btn');
+    ui.newTopicForm = $('new-topic-form');
+    ui.newTopicTitle = $('new-topic-title');
+    ui.newTopicText = $('new-topic-text');
+    ui.newTopicError = $('new-topic-error');
+    ui.newTopicSubmit = $('new-topic-submit');
+    ui.newTopicCancel = $('new-topic-cancel');
+    ui.forumTopicSection = $('forum-topic-section');
+    ui.forumTopicTitle = $('forum-topic-title');
+    ui.forumTopicMeta = $('forum-topic-meta');
+    ui.forumPostsList = $('forum-posts-list');
+    ui.forumReplyForm = $('forum-reply-form');
+    ui.forumReplyText = $('forum-reply-text');
+    ui.forumReplyError = $('forum-reply-error');
+    ui.forumReplySubmit = $('forum-reply-submit');
+    ui.forumReplyLoginHint = $('forum-reply-login-hint');
     ui.notice = $('api-notice');
     ui.messages = $('messages');
     ui.replyPreview = $('reply-preview');
@@ -2043,6 +2500,12 @@
     updateUserUI();
     bindEvents();
     loadBranches().then(function () { refreshMessages({ forceScroll: true }); });
+    loadForumHome();
+    window.setInterval(function () {
+      if (document.hidden) return;
+      loadForumHome();
+      if (forumView === 'topic' && activeForumTopicId) loadForumTopic(activeForumTopicId);
+    }, 30000);
     restoreSession();
   }
 
