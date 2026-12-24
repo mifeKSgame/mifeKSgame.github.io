@@ -271,6 +271,8 @@ const ForumApi = (function () {
     if (opts.auth) {
       if (!token) throw sessionExpiredError();
       headers.Authorization = 'Bearer ' + token;
+    } else if (token && opts.withToken !== false) {
+      headers.Authorization = 'Bearer ' + token;
     }
     const init = { method, headers };
     if (body !== undefined && body !== null) {
@@ -1155,6 +1157,169 @@ const ForumApi = (function () {
     return { ok: true, id: id, status: status };
   }
 
+  /* ===== Классический форум: разделы, темы, ответы ===== */
+  const FORUM_SECTIONS_KEY = 'forum_sections_v1';
+  const FORUM_TOPICS_KEY = 'forum_topics_v1';
+  const FORUM_POSTS_KEY = 'forum_posts_v1';
+  const DEFAULT_SECTIONS = [
+    { id: 'news', name: 'Новости', description: 'Объявления и новости сообщества', sort: '10' },
+    { id: 'help', name: 'Помощь', description: 'Вопросы по игре, форуму и сайту', sort: '20' },
+    { id: 'knowledge', name: 'База знаний', description: 'Гайды, инструкции и полезные материалы', sort: '30' },
+    { id: 'rules', name: 'Правила', description: 'Правила проекта и разбор спорных ситуаций', sort: '40' },
+    { id: 'community', name: 'Общение', description: 'Свободное общение участников', sort: '50' },
+    { id: 'suggestions', name: 'Заявки/предложения', description: 'Идеи и предложения по развитию', sort: '60' }
+  ];
+  function normalizeForumTopic(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const postsCount = Number(raw.posts_count || raw.postsCount || 0) || 0;
+    const replies = raw.replies != null ? Number(raw.replies) || 0 : Math.max(0, postsCount - 1);
+    return {
+      id: String(raw.id || ''),
+      sectionId: String(raw.section_id || raw.sectionId || ''),
+      sectionName: String(raw.section_name || raw.sectionName || ''),
+      title: String(raw.title || ''),
+      author: String(raw.author || raw.author_nick || raw.authorNick || ''),
+      createdAt: String(raw.created_at || raw.createdAt || ''),
+      lastAt: String(raw.last_at || raw.lastAt || raw.created_at || raw.createdAt || ''),
+      lastAuthor: String(raw.last_author || raw.lastAuthor || raw.author || raw.author_nick || ''),
+      replies: replies,
+      postsCount: postsCount
+    };
+  }
+  function normalizeForumPost(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const nick = String(raw.nick || raw.author || 'Гость');
+    return {
+      id: String(raw.id || ''),
+      topicId: String(raw.topic_id || raw.topicId || ''),
+      nick: nick,
+      role: roleFor(nick, raw.role),
+      text: String(raw.text || ''),
+      createdAt: String(raw.created_at || raw.createdAt || '')
+    };
+  }
+  function normalizeForumSection(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const lt = raw.last_topic || raw.lastTopic || null;
+    return {
+      id: String(raw.id || ''),
+      name: String(raw.name || ''),
+      description: String(raw.description || ''),
+      sort: String(raw.sort || ''),
+      topicsCount: Number(raw.topics_count || raw.topicsCount || 0) || 0,
+      messagesCount: Number(raw.messages_count || raw.messagesCount || 0) || 0,
+      lastTopic: lt ? normalizeForumTopic(lt) : null
+    };
+  }
+  function localForumSections() {
+    let list = readJsonArray(FORUM_SECTIONS_KEY);
+    if (!list.length) { list = DEFAULT_SECTIONS.slice(); writeJsonArray(FORUM_SECTIONS_KEY, list); }
+    return list;
+  }
+  function localForumPosts() { return readJsonArray(FORUM_POSTS_KEY); }
+  function localForumTopics() { return readJsonArray(FORUM_TOPICS_KEY); }
+  async function listSections() {
+    if (API_BASE) {
+      const data = await fetchApi('GET', '/sections', undefined, { auth: false });
+      const list = Array.isArray(data) ? data : (data && Array.isArray(data.sections) ? data.sections : []);
+      return list.map(normalizeForumSection).filter(Boolean);
+    }
+    const topics = localForumTopics(); const posts = localForumPosts();
+    return localForumSections().map(function (sec) {
+      const st = topics.filter(t => t.sectionId === sec.id);
+      const postsBy = {};
+      posts.forEach(p => { (postsBy[p.topicId] = postsBy[p.topicId] || []).push(p); });
+      let lt = null;
+      st.slice().sort((a, b) => String(b.lastAt).localeCompare(String(a.lastAt))).forEach(t => {
+        if (!lt) lt = { id: t.id, sectionId: sec.id, title: t.title, author: t.author, lastAt: t.lastAt, replies: Math.max(0, (postsBy[t.id] || []).length - 1) };
+      });
+      return normalizeForumSection({ id: sec.id, name: sec.name, description: sec.description, sort: sec.sort,
+        topics_count: st.length, messages_count: st.reduce((n, t) => n + (postsBy[t.id] || []).length, 0), last_topic: lt });
+    });
+  }
+  async function listTopics(sectionId, limit) {
+    const lim = Math.max(1, Math.min(Number(limit || 50) || 50, 200));
+    if (API_BASE) {
+      const data = await fetchApi('GET', '/sections/' + encodeURIComponent(sectionId) + '/topics?limit=' + lim, undefined, { auth: false });
+      const list = Array.isArray(data) ? data : (data && Array.isArray(data.topics) ? data.topics : []);
+      return list.map(normalizeForumTopic).filter(Boolean);
+    }
+    const posts = localForumPosts();
+    return localForumTopics().filter(t => t.sectionId === sectionId)
+      .sort((a, b) => String(b.lastAt).localeCompare(String(a.lastAt))).slice(0, lim)
+      .map(t => normalizeForumTopic(Object.assign({}, t, { replies: Math.max(0, posts.filter(p => p.topicId === t.id).length - 1), posts_count: posts.filter(p => p.topicId === t.id).length })));
+  }
+  async function getTopic(topicId) {
+    if (API_BASE) {
+      const data = await fetchApi('GET', '/topics/' + encodeURIComponent(topicId), undefined, { auth: false });
+      return { topic: normalizeForumTopic(data && data.topic), posts: ((data && data.posts) || []).map(normalizeForumPost).filter(Boolean) };
+    }
+    const topic = localForumTopics().find(t => t.id === topicId);
+    if (!topic) { const err = new Error('Тема не найдена.'); err.status = 404; throw err; }
+    const posts = localForumPosts().filter(p => p.topicId === topicId).map(normalizeForumPost).filter(Boolean);
+    return { topic: normalizeForumTopic(Object.assign({}, topic, { replies: Math.max(0, posts.length - 1), posts_count: posts.length })), posts: posts };
+  }
+  async function createTopic(sectionId, input) {
+    const title = String((input && input.title) || '').trim();
+    const text = String((input && input.text) || '').trim();
+    if (!title) throw new Error('Название темы не может быть пустым.');
+    if (title.length > 120) throw new Error('Название темы слишком длинное — максимум 120 символов.');
+    if (!text) throw new Error('Текст темы не может быть пустым.');
+    if (text.length > MAX_MESSAGE) throw new Error('Текст слишком длинный — максимум ' + MAX_MESSAGE + ' символов.');
+    if (containsBad(title) || containsBad(text)) throw new Error('Тема содержит недопустимые слова.');
+    if (API_BASE) {
+      const data = await fetchApi('POST', '/sections/' + encodeURIComponent(sectionId) + '/topics', { title: title, text: text }, { auth: true });
+      const topic = normalizeForumTopic(data && data.topic ? data.topic : data);
+      if (!topic) throw new Error('Сервер вернул пустой ответ.');
+      return topic;
+    }
+    const actor = localActor(); const now = new Date().toISOString();
+    const topic = { id: makeId('t'), sectionId: sectionId, title: title, author: actor.nick, createdAt: now, lastAt: now, replies: 0, postsCount: 1 };
+    const list = localForumTopics(); list.push(topic); writeJsonArray(FORUM_TOPICS_KEY, list);
+    const posts = localForumPosts(); posts.push({ id: makeId('p'), topicId: topic.id, nick: actor.nick, role: localRoleOfActor(actor), text: text, createdAt: now }); writeJsonArray(FORUM_POSTS_KEY, posts);
+    return normalizeForumTopic(topic);
+  }
+  async function createPost(topicId, input) {
+    const text = String((input && input.text) || '').trim();
+    if (!text) throw new Error('Текст ответа не может быть пустым.');
+    if (text.length > MAX_MESSAGE) throw new Error('Текст слишком длинный — максимум ' + MAX_MESSAGE + ' символов.');
+    if (containsBad(text)) throw new Error('Ответ содержит недопустимые слова.');
+    if (API_BASE) {
+      const data = await fetchApi('POST', '/topics/' + encodeURIComponent(topicId) + '/posts', { text: text }, { auth: true });
+      const post = normalizeForumPost(data && data.post ? data.post : data);
+      if (!post) throw new Error('Сервер вернул пустой ответ.');
+      return post;
+    }
+    const actor = localActor(); const now = new Date().toISOString();
+    const post = { id: makeId('p'), topicId: topicId, nick: actor.nick, role: localRoleOfActor(actor), text: text, createdAt: now };
+    const posts = localForumPosts(); posts.push(post); writeJsonArray(FORUM_POSTS_KEY, posts);
+    const topics = localForumTopics(); const t = topics.find(x => x.id === topicId); if (t) { t.lastAt = now; writeJsonArray(FORUM_TOPICS_KEY, topics); }
+    return normalizeForumPost(post);
+  }
+  async function getForumStats() {
+    if (API_BASE) {
+      const data = await fetchApi('GET', '/forum/stats', undefined, { auth: false });
+      return {
+        topics: Number(data && data.topics || 0) || 0,
+        posts: Number(data && data.posts || 0) || 0,
+        users: Number(data && data.users || 0) || 0,
+        newestUser: String((data && (data.newest_user || data.newestUser)) || '')
+      };
+    }
+    return { topics: localForumTopics().length, posts: localForumPosts().length, users: readLocalUsers().length, newestUser: 'mifeks' };
+  }
+  async function getOnline() {
+    if (API_BASE) {
+      const data = await fetchApi('GET', '/online', undefined, { auth: false });
+      const users = Array.isArray(data && data.users) ? data.users.map(x => String(x || '')).filter(Boolean) : [];
+      return { users: users, count: Number(data && data.count != null ? data.count : users.length) || 0,
+        guests: Number(data && data.guests || 0) || 0,
+        items: Array.isArray(data && data.items) ? data.items : users.map(n => ({ nick: n, role: roleFor(n) })) };
+    }
+    const nick = getNick();
+    return { users: nick ? [nick] : [], count: nick ? 1 : 0, guests: 0, items: nick ? [{ nick: nick, role: roleFor(nick) }] : [] };
+  }
+
   return {
     API_BASE,
     STORAGE_KEY,
@@ -1217,7 +1382,14 @@ const ForumApi = (function () {
     removeGroupMember,
     updateGroupPhoto,
     listGroupMessages,
-    sendGroupMessage
+    sendGroupMessage,
+    listSections,
+    listTopics,
+    getTopic,
+    createTopic,
+    createPost,
+    getForumStats,
+    getOnline
   };
 })();
 window.ForumApi = ForumApi;
