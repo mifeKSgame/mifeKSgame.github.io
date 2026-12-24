@@ -1961,7 +1961,7 @@
     const logged = !!currentUser;
     if (ui.forumReplyForm) ui.forumReplyForm.hidden = !logged;
     if (ui.forumReplyLoginHint) ui.forumReplyLoginHint.hidden = logged;
-    if (forumView === 'home' && !forumHomeLoaded) loadForumHome();
+    if (forumView === 'home') loadForumHome();
   }
   function forumSectionItemHtml(sec) {
     const lt = sec.lastTopic;
