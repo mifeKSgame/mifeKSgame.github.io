@@ -1,0 +1,1934 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#eaf0f8">
+<title>СхемоЛаб — собери электрическую цепь</title>
+<meta name="description" content="Игра-конструктор электрических схем без Arduino: собирай цепи из батарейки, лампы, выключателя, резистора, мотора и светодиода.">
+<style>:root {
+  --ink: #12243d;
+  --ink-soft: #51627d;
+  --paper: #eaf0f8;
+  --panel: #ffffff;
+  --blue: #2563eb;
+  --blue-dark: #1746b3;
+  --blue-soft: #e7efff;
+  --yellow: #ffb703;
+  --yellow-soft: #fff3c4;
+  --coral: #ff5d47;
+  --mint: #0fb286;
+  --mint-soft: #dcfaef;
+  --line: #cbd8ea;
+  --grid: #dbe6f3;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Code", Consolas, "Courier New", monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; padding: 0; }
+html { height: 100%; }
+body {
+  min-height: 100%;
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.4;
+  background-color: var(--paper);
+  background-image: radial-gradient(#d2deed 1.2px, transparent 1.2px);
+  background-size: 22px 22px;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+button { font-family: inherit; color: inherit; }
+:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+kbd { font-family: var(--mono); }
+
+.app { height: 100vh; height: 100dvh; display: flex; flex-direction: column; min-height: 0; }
+
+/* ---------- Шапка ---------- */
+.topbar {
+  flex: none; height: 62px; display: flex; align-items: center; gap: 14px;
+  padding: 0 22px; background: var(--panel); border-bottom: 2px solid var(--ink);
+  position: relative; z-index: 20;
+}
+.brand { display: flex; align-items: center; gap: 10px; flex: none; }
+.brand-mark {
+  width: 38px; height: 38px; display: grid; place-items: center; font-size: 20px;
+  border: 2px solid var(--ink); border-radius: 12px; background: var(--yellow);
+  box-shadow: 0 3px 0 var(--ink);
+}
+.brand-text { display: flex; flex-direction: column; line-height: 1.08; }
+.brand-text b { font-size: 19px; font-weight: 900; letter-spacing: -0.02em; }
+.brand-text span { font-size: 11.5px; font-weight: 600; color: var(--ink-soft); margin-top: 2px; }
+.level-nav { display: flex; align-items: center; gap: 6px; margin: 0 auto; }
+.level-btn {
+  position: relative; width: 34px; height: 34px; padding: 0; border-radius: 11px;
+  border: 2px solid var(--line); background: #fff; color: var(--ink-soft);
+  font-size: 14px; font-weight: 800; cursor: pointer;
+  transition: transform .12s ease, background .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.level-btn:hover { transform: translateY(-1px); border-color: var(--blue); color: var(--ink); }
+.level-btn.active {
+  background: var(--blue); border-color: var(--ink); color: #fff;
+  box-shadow: 0 3px 0 var(--ink);
+}
+.level-btn.done:not(.active) { background: var(--mint-soft); border-color: #7fd8bd; color: #086c53; }
+.level-btn.done::after {
+  content: "✓"; position: absolute; top: -7px; right: -5px; width: 14px; height: 14px;
+  display: grid; place-items: center; font-size: 9px; color: #fff; background: var(--mint);
+  border: 1.5px solid var(--ink); border-radius: 50%;
+}
+.level-btn.sandbox { font-size: 17px; }
+.round-btn {
+  flex: none; width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--ink);
+  background: #fff; font-size: 17px; font-weight: 900; cursor: pointer;
+  box-shadow: 0 3px 0 var(--ink); transition: transform .12s ease, box-shadow .12s ease, background .12s;
+}
+.round-btn:hover { background: var(--yellow-soft); }
+.round-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+
+/* ---------- Сетка ---------- */
+.layout {
+  flex: 1; min-height: 0; width: 100%; max-width: 1520px; margin: 0 auto;
+  padding: 14px 20px 16px; display: grid; grid-template-columns: 286px minmax(0, 1fr); gap: 14px;
+}
+.mission {
+  min-height: 0; overflow-y: auto; display: flex; flex-direction: column;
+  background: var(--panel); border: 2px solid var(--ink); border-radius: 22px;
+  padding: 20px 18px 16px; position: relative;
+  box-shadow: 0 5px 0 rgba(18, 36, 61, .15);
+}
+.mission::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 7px;
+  background: linear-gradient(90deg, var(--yellow) 0 34%, var(--blue) 34% 68%, var(--mint) 68% 100%);
+  border-bottom: 2px solid var(--ink);
+}
+.mission-top { margin-top: 4px; }
+.kicker {
+  display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 8px;
+  background: var(--yellow-soft); border: 1.5px solid #dfa100; color: #6b4a00;
+  font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
+}
+.mission h1 { margin: 11px 0 7px; font-size: 25px; line-height: 1.08; letter-spacing: -0.03em; font-weight: 900; }
+.mission-top p { margin: 0 0 14px; color: var(--ink-soft); font-size: 13.5px; line-height: 1.45; }
+.goal-head {
+  display: flex; justify-content: space-between; align-items: center;
+  border-top: 1.5px dashed var(--line); padding-top: 11px;
+  font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft);
+}
+.goal-count { color: var(--blue-dark); letter-spacing: 0; }
+.checklist { list-style: none; margin: 9px 0 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.checklist li {
+  display: flex; align-items: flex-start; gap: 8px; padding: 7px 9px; border-radius: 11px;
+  background: #f4f7fb; border: 1.5px solid transparent; font-size: 13px; font-weight: 650;
+  line-height: 1.3; transition: background .2s, border-color .2s, color .2s;
+}
+.checklist li .box {
+  flex: none; width: 18px; height: 18px; margin-top: 0; border-radius: 6px;
+  border: 2px solid #93a7c2; background: #fff; display: grid; place-items: center;
+  font-size: 11px; font-weight: 900; color: transparent; line-height: 1;
+}
+.checklist li.ok { background: var(--mint-soft); border-color: #84dfc3; color: #075e49; }
+.checklist li.ok .box { background: var(--mint); border-color: #075e49; color: #fff; }
+.checklist li.nudge { animation: nudge .34s ease; border-color: #e88a7a; background: #fff1ee; }
+.check-feedback { min-height: 18px; margin: 9px 0 0; color: #b93823; font-size: 12.5px; font-weight: 600; line-height: 1.35; }
+.hint-box {
+  margin-top: 9px; padding: 9px 11px; border-radius: 12px; background: var(--yellow-soft);
+  border: 1.5px dashed #d19b00; color: #604300; font-size: 12.5px; line-height: 1.4;
+}
+.mission-actions { display: flex; gap: 7px; margin-top: 10px; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 2px solid var(--ink); border-radius: 12px; padding: 8px 12px; min-height: 38px;
+  font-size: 13px; font-weight: 800; line-height: 1.15; cursor: pointer; background: #fff; color: var(--ink);
+  box-shadow: 0 3px 0 var(--ink); transition: transform .12s ease, box-shadow .12s ease, background .15s ease;
+}
+.btn:hover { background: #f4f7fb; }
+.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.btn-primary { background: var(--blue); color: #fff; }
+.btn-primary:hover { background: var(--blue-dark); }
+.btn-light { background: #fff; }
+.mission-actions .btn { flex: 1; padding-left: 8px; padding-right: 8px; }
+.check-btn { width: 100%; margin-top: 8px; padding: 10px 12px; font-size: 14px; }
+.how-mini { margin-top: auto; padding-top: 14px; border-top: 1.5px dashed var(--line); color: var(--ink-soft); font-size: 12px; line-height: 1.4; }
+.how-mini b { display: block; color: var(--ink); font-size: 12px; margin-bottom: 2px; }
+
+/* ---------- Рабочий стол ---------- */
+.desk { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 9px; }
+.status-bar {
+  flex: none; min-height: 42px; display: flex; align-items: center; gap: 9px;
+  padding: 6px 11px; background: #fff; border: 2px solid var(--ink); border-radius: 14px;
+  box-shadow: 0 3px 0 rgba(18, 36, 61, .15);
+}
+.status-light {
+  flex: none; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ink);
+  background: #cbd5e1; transition: background .2s, box-shadow .2s;
+}
+.status-text { flex: 1; min-width: 0; font-size: 13px; font-weight: 750; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ammeter {
+  flex: none; font-family: var(--mono); font-size: 12px; font-weight: 700;
+  background: #eef3f9; border: 1.5px solid var(--line); border-radius: 8px; padding: 3px 7px; white-space: nowrap;
+}
+.status-bar.ok .status-light { background: #22c55e; box-shadow: 0 0 0 4px rgba(34, 197, 94, .18); }
+.status-bar.off .status-light { background: #cbd5e1; }
+.status-bar.warn .status-light { background: var(--yellow); box-shadow: 0 0 0 4px rgba(255, 183, 3, .22); }
+.status-bar.short .status-light { background: #ef4444; box-shadow: 0 0 0 4px rgba(239, 68, 68, .15); animation: blink .55s steps(2, end) infinite; }
+.status-bar.warn { background: #fffbeb; }
+.status-bar.short { background: #fff1ef; border-color: #a82616; }
+
+.board {
+  position: relative; flex: 1; min-height: 330px; min-width: 0; overflow: hidden;
+  border: 2px solid var(--ink); border-radius: 22px; touch-action: none; user-select: none;
+  background-color: #f8fbff;
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px),
+    linear-gradient(rgba(37, 99, 235, .075) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(37, 99, 235, .075) 1px, transparent 1px);
+  background-size: 24px 24px, 24px 24px, 96px 96px, 96px 96px;
+  box-shadow: 0 5px 0 rgba(18, 36, 61, .15), inset 0 0 0 4px rgba(255, 255, 255, .72);
+}
+.parts-layer { position: absolute; inset: 0; z-index: 3; }
+.wire-layer { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; overflow: visible; pointer-events: none; }
+
+.notice {
+  position: absolute; left: 50%; bottom: 12px; z-index: 35; max-width: 90%;
+  transform: translate(-50%, 8px); opacity: 0; pointer-events: none;
+  padding: 7px 13px; border-radius: 99px; background: rgba(18, 36, 61, .93); color: #fff;
+  font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transition: opacity .2s ease, transform .2s ease;
+}
+.notice.show { opacity: 1; transform: translate(-50%, 0); }
+
+.board-tools {
+  position: absolute; top: 10px; right: 10px; z-index: 30; display: flex; align-items: center; gap: 8px;
+  padding: 4px 5px 4px 10px; background: #fff; border: 2px solid var(--ink); border-radius: 12px;
+  box-shadow: 0 3px 0 rgba(18, 36, 61, .16); font-size: 12px; font-weight: 700;
+}
+.board-tools button {
+  border: 1.5px solid #e7a69d; background: #fff1ef; color: #a82616; font-size: 12px; font-weight: 800;
+  padding: 4px 9px; border-radius: 8px; cursor: pointer;
+}
+.board-tools button:hover { background: #ffdcd6; }
+
+/* ---------- Детали ---------- */
+.part {
+  position: absolute; cursor: grab; touch-action: none; -webkit-user-drag: none;
+  transition: filter .15s ease;
+}
+.part.dragging { cursor: grabbing; z-index: 50; filter: drop-shadow(0 12px 9px rgba(18, 36, 61, .28)); }
+.part-art { position: absolute; inset: 0; pointer-events: none; }
+.part-art svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.part.selected .part-art { filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 0 #fff) drop-shadow(0 0 0 var(--blue)) drop-shadow(0 0 0 var(--blue)); }
+.part:hover .part-art { filter: drop-shadow(0 4px 5px rgba(18, 36, 61, .18)); }
+.part.selected:hover .part-art { filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 0 #fff) drop-shadow(0 0 0 var(--blue)) drop-shadow(0 0 0 var(--blue)); }
+.part-tag {
+  position: absolute; left: 50%; bottom: -19px; transform: translateX(-50%);
+  padding: 2px 7px; border-radius: 99px; border: 1px solid var(--line); background: rgba(255, 255, 255, .92);
+  color: #354864; font-size: 10.5px; font-weight: 800; line-height: 1.15; white-space: nowrap;
+  pointer-events: none; z-index: 4;
+}
+.part-switch .part-tag.closed { background: var(--mint-soft); border-color: #7fd8bd; color: #075e49; }
+.part-switch { cursor: pointer; }
+.terminal {
+  position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; padding: 0;
+  border-radius: 50%; border: 2px solid var(--ink); z-index: 8; cursor: crosshair; touch-action: none;
+  display: grid; place-items: center; font-family: var(--mono); font-size: 10px; font-weight: 900; line-height: 1;
+  color: var(--ink); background: radial-gradient(circle at 35% 30%, #fff 0 18%, #dbe3ee 45%, #97a8c0 100%);
+  box-shadow: 0 2px 0 var(--ink), 0 3px 6px rgba(18, 36, 61, .2);
+  transition: transform .12s ease, box-shadow .12s ease, background .12s ease;
+}
+.terminal:hover { transform: scale(1.18); z-index: 11; }
+.terminal.plus { background: radial-gradient(circle at 35% 30%, #fff6cc, #ffc233 52%, #e38b00); }
+.terminal.minus { background: radial-gradient(circle at 35% 30%, #e2ecff, #8fb2f5 55%, #3c68c7); color: #fff; }
+.terminal.anode { background: radial-gradient(circle at 35% 30%, #fff6cc, #ffc233 52%, #e38b00); }
+.terminal.cathode { background: radial-gradient(circle at 35% 30%, #e2ecff, #7ea2ea 55%, #3159b5); color: #fff; }
+.terminal.pending {
+  background: radial-gradient(circle at 35% 30%, #fffbe6, #ffcf40 55%, #f09b00);
+  transform: scale(1.25); z-index: 12;
+  box-shadow: 0 0 0 4px rgba(255, 183, 3, .4), 0 0 0 8px rgba(255, 183, 3, .16), 0 2px 0 var(--ink);
+}
+.terminal.linked::after {
+  content: ""; position: absolute; right: -4px; bottom: -4px; width: 7px; height: 7px;
+  border-radius: 50%; background: var(--mint); border: 1.5px solid var(--ink);
+}
+.part-del {
+  position: absolute; top: -11px; right: -11px; z-index: 14; display: none; place-items: center;
+  width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 2px solid var(--ink);
+  background: #fff; color: #b42318; font-size: 16px; font-weight: 900; line-height: 1; cursor: pointer;
+  box-shadow: 0 2px 0 var(--ink);
+}
+.part.selected .part-del { display: grid; }
+.part-del:hover { background: #ffe4df; }
+
+/* Провода */
+.wire-shadow { fill: none; stroke: var(--ink); stroke-width: 9; stroke-linecap: round; opacity: .15; }
+.wire-line { fill: none; stroke-width: 5.5; stroke-linecap: round; transition: stroke-width .15s ease; }
+.wire-flow { fill: none; stroke: #fff; stroke-width: 2.3; stroke-linecap: round; stroke-dasharray: 2 14; opacity: 0; }
+.wire.live .wire-flow { opacity: .95; animation: flow .55s linear infinite; }
+.wire.short .wire-line { stroke: #ef4444 !important; }
+.wire.short .wire-flow { opacity: 1; stroke: #ffe4e6; animation-duration: .18s; }
+.wire.selected .wire-line { stroke-width: 7.5; }
+.wire.selected .wire-shadow { stroke-width: 13; opacity: .32; }
+.wire-hit { fill: none; stroke: transparent; stroke-width: 18; pointer-events: stroke; cursor: pointer; }
+.wire-preview { fill: none; stroke: var(--blue); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 7 8; opacity: .9; pointer-events: none; animation: flow .7s linear infinite; }
+
+/* Анимации деталей */
+.part-lamp .lamp-glow { opacity: 0; transition: opacity .2s ease; }
+.part-lamp .lamp-glass { fill: #fff7d6; transition: fill .2s ease; }
+.part-lamp .lamp-ray { opacity: 0; }
+.part-lamp .filament { stroke: #a27c3f; }
+.part-lamp.is-on .part-art { filter: drop-shadow(0 0 14px rgba(255, 183, 3, .9)); }
+.part-lamp.is-on .lamp-glow { opacity: .8; animation: glowPulse 1.2s ease-in-out infinite alternate; }
+.part-lamp.is-on .lamp-glass { fill: #ffd43b; }
+.part-lamp.is-on .lamp-ray { opacity: .9; animation: rayPulse 1.1s ease-in-out infinite alternate; }
+.part-lamp.is-on .filament { stroke: #ff7b00; stroke-width: 3.2; }
+.part-motor .fan { transform-origin: 56px 40px; transform-box: view-box; }
+.part-motor.is-on .part-art { filter: drop-shadow(0 4px 7px rgba(37, 99, 235, .28)); }
+.part-motor.is-on .fan { animation: motorSpin .55s linear infinite; }
+.part-motor.rev .fan { animation-direction: reverse; }
+.part-led .led-glow { opacity: 0; transition: opacity .2s ease; }
+.part-led .led-dome { fill: #c65a5a; transition: fill .2s ease; }
+.part-led.is-on .part-art { filter: drop-shadow(0 0 14px rgba(255, 59, 59, .88)); }
+.part-led.is-on .led-glow { opacity: .85; animation: glowPulse 1.1s ease-in-out infinite alternate; }
+.part-led.is-on .led-dome { fill: #ff3b3b; }
+.part-led.is-overload .part-art { animation: shake .2s linear 3; }
+.part-led.is-overload .led-dome { fill: #ef2f2f; }
+.part-led.is-overload .led-glow { opacity: .5; }
+.part-switch .switch-base { transition: filter .15s; }
+.part-switch:hover .switch-base { filter: brightness(1.04); }
+
+/* ---------- Лоток деталей ---------- */
+.tray-panel {
+  flex: none; background: #fff; border: 2px solid var(--ink); border-radius: 18px;
+  padding: 9px 11px 10px; box-shadow: 0 4px 0 rgba(18, 36, 61, .15); min-width: 0;
+}
+.tray-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
+.tray-head b { font-size: 13.5px; font-weight: 900; }
+.tray-head span { color: var(--ink-soft); font-size: 11.5px; font-weight: 600; }
+.tray { display: flex; gap: 7px; overflow-x: auto; padding: 2px 2px 4px; scrollbar-width: thin; scrollbar-color: #b9c9de transparent; touch-action: pan-x; }
+.tray::-webkit-scrollbar { height: 6px; }
+.tray::-webkit-scrollbar-thumb { background: #c4d2e4; border-radius: 99px; }
+.part-card {
+  position: relative; flex: 1 1 0; min-width: 96px; max-width: 170px; min-height: 82px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 6px 6px 5px; border: 2px solid var(--line); border-radius: 13px; background: #f8fbff;
+  color: var(--ink); cursor: pointer; user-select: none; touch-action: manipulation;
+  transition: transform .12s ease, border-color .12s ease, box-shadow .12s ease;
+}
+.part-card:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--blue); box-shadow: 0 3px 0 rgba(37, 99, 235, .28); }
+.part-card:active:not(:disabled) { transform: translateY(1px); }
+.part-card:disabled { opacity: .48; filter: grayscale(.35); cursor: not-allowed; }
+.tray-art { width: 76px; height: 44px; display: block; pointer-events: none; flex: none; }
+.tray-art svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.tray-name { font-size: 11.5px; font-weight: 800; line-height: 1.12; text-align: center; pointer-events: none; }
+.tray-count {
+  position: absolute; top: 4px; right: 5px; padding: 1px 5px; border-radius: 6px;
+  background: #e8eef8; color: #506584; font-family: var(--mono); font-size: 9.5px; font-weight: 700; pointer-events: none;
+}
+.tray-ghost {
+  position: fixed; z-index: 900; pointer-events: none; width: 112px; height: 78px;
+  display: grid; place-items: center; background: #fff; border: 2px dashed var(--blue); border-radius: 16px;
+  box-shadow: 0 14px 28px rgba(18, 36, 61, .22); transform: translate(-50%, -50%) rotate(-3deg); opacity: .92;
+}
+.tray-ghost svg { width: 86px; height: 52px; overflow: visible; }
+
+/* ---------- Победа ---------- */
+.win-layer {
+  position: absolute; inset: 0; z-index: 45; display: flex; align-items: center; justify-content: center;
+  padding: 14px; background: rgba(18, 36, 61, .34); opacity: 0; visibility: hidden;
+  transition: opacity .2s ease, visibility .2s ease;
+}
+.win-layer.show { opacity: 1; visibility: visible; }
+.win-card {
+  position: relative; overflow: hidden; width: min(348px, 100%); padding: 20px 20px 17px; text-align: center;
+  background: #fff; border: 2px solid var(--ink); border-radius: 22px;
+  box-shadow: 0 7px 0 var(--ink), 0 28px 60px rgba(18, 36, 61, .28);
+  transform: translateY(12px) scale(.96); transition: transform .25s cubic-bezier(.2, .9, .3, 1.2);
+}
+.win-layer.show .win-card { transform: none; }
+.win-icon {
+  width: 44px; height: 44px; margin: 0 auto 8px; display: grid; place-items: center;
+  border-radius: 50%; border: 2px solid var(--ink); background: var(--mint); color: #fff;
+  font-size: 23px; font-weight: 900; box-shadow: 0 3px 0 var(--ink);
+}
+.win-card h2 { margin: 0 0 5px; font-size: 23px; letter-spacing: -0.025em; font-weight: 900; }
+.win-card p { margin: 0; color: var(--ink-soft); font-size: 13px; line-height: 1.4; }
+.win-actions { display: flex; flex-direction: column; gap: 7px; margin-top: 13px; position: relative; z-index: 2; }
+.win-sparks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.win-sparks span { position: absolute; top: -14px; left: var(--x); width: 7px; height: 11px; border-radius: 2px; background: var(--c); animation: fall var(--t) ease-in var(--d) both; }
+
+/* ---------- Модальное окно ---------- */
+.modal {
+  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px;
+  background: rgba(18, 36, 61, .48); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  opacity: 0; visibility: hidden; transition: opacity .18s ease, visibility .18s ease;
+}
+.modal.open { opacity: 1; visibility: visible; }
+.modal-card {
+  position: relative; width: min(500px, 100%); max-height: 92dvh; overflow-y: auto;
+  background: #fff; border: 2px solid var(--ink); border-radius: 24px; padding: 22px 22px 18px;
+  box-shadow: 0 8px 0 var(--ink), 0 30px 80px rgba(18, 36, 61, .3);
+}
+.modal-card h2 { margin: 9px 0 6px; font-size: 24px; letter-spacing: -0.025em; font-weight: 900; }
+.help-lead { margin: 0 0 13px; color: var(--ink-soft); font-size: 13.5px; }
+.modal-close {
+  position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; border-radius: 50%;
+  border: 2px solid var(--ink); background: #fff; font-size: 20px; font-weight: 800; line-height: 1; cursor: pointer;
+}
+.modal-close:hover { background: var(--yellow-soft); }
+.help-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
+.help-steps li { display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border-radius: 13px; background: #f4f7fb; border: 1.5px solid var(--line); }
+.help-steps li > span {
+  flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px;
+  background: var(--yellow); border: 2px solid var(--ink); font-size: 12px; font-weight: 900;
+}
+.help-steps b { display: block; font-size: 13.5px; margin-bottom: 1px; }
+.help-steps p { margin: 0; color: var(--ink-soft); font-size: 12.5px; line-height: 1.4; }
+.help-tip { margin: 12px 0 13px; padding: 9px 11px; border-radius: 12px; background: var(--yellow-soft); border: 1.5px dashed #d19b00; color: #604300; font-size: 12.5px; line-height: 1.4; }
+.modal-card > .btn { width: 100%; }
+
+/* ---------- Анимации ---------- */
+@keyframes flow { to { stroke-dashoffset: -16; } }
+@keyframes motorSpin { to { transform: rotate(360deg); } }
+@keyframes glowPulse { from { opacity: .55; } to { opacity: .95; } }
+@keyframes rayPulse { from { opacity: .45; transform: scale(.92); } to { opacity: 1; transform: scale(1.06); } }
+@keyframes blink { 50% { opacity: .35; } }
+@keyframes nudge { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@keyframes termPulse { 0%, 100% { box-shadow: 0 0 0 4px rgba(255, 183, 3, .38), 0 0 0 8px rgba(255, 183, 3, .12), 0 2px 0 var(--ink); } 50% { box-shadow: 0 0 0 6px rgba(255, 183, 3, .25), 0 0 0 12px rgba(255, 183, 3, .08), 0 2px 0 var(--ink); } }
+@keyframes fall { 0% { transform: translateY(0) rotate(0); opacity: 1; } 100% { transform: translateY(360px) rotate(540deg); opacity: 0; } }
+
+/* ---------- Адаптивность ---------- */
+@media (max-width: 900px) {
+  .app { height: auto; min-height: 100dvh; overflow: visible; }
+  .topbar { height: 54px; padding: 0 12px; gap: 8px; }
+  .brand { gap: 8px; }
+  .brand-mark { width: 32px; height: 32px; font-size: 17px; border-radius: 10px; }
+  .brand-text b { font-size: 16px; }
+  .brand-text span { display: none; }
+  .level-nav { gap: 4px; }
+  .level-btn { width: 29px; height: 29px; border-radius: 9px; font-size: 12.5px; }
+  .round-btn { width: 32px; height: 32px; font-size: 15px; }
+  .layout { grid-template-columns: 1fr; padding: 9px 11px 14px; gap: 9px; min-height: 0; }
+  .mission { overflow: visible; padding: 14px 13px 11px; border-radius: 18px; }
+  .mission::before { height: 5px; }
+  .kicker { font-size: 10px; padding: 3px 7px; }
+  .mission h1 { font-size: 21px; margin: 8px 0 4px; }
+  .mission-top p { font-size: 12.5px; margin-bottom: 9px; }
+  .goal-head { padding-top: 8px; }
+  .checklist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-top: 7px; }
+  .checklist li { font-size: 12px; padding: 6px 7px; gap: 6px; border-radius: 9px; }
+  .checklist li .box { width: 16px; height: 16px; border-radius: 5px; }
+  .check-feedback { margin-top: 5px; font-size: 12px; }
+  .mission-actions { margin-top: 7px; }
+  .mission-actions .btn { min-height: 34px; padding: 5px 8px; font-size: 12px; }
+  .check-btn { min-height: 36px; padding: 6px 10px; font-size: 13px; margin-top: 6px; }
+  .how-mini { display: none; }
+  .desk { gap: 7px; }
+  .status-bar { min-height: 38px; padding: 5px 9px; border-radius: 12px; }
+  .status-text { font-size: 12px; }
+  .ammeter { font-size: 11px; padding: 2px 6px; }
+  .board { flex: none; height: min(50vh, 420px); min-height: 330px; border-radius: 18px; }
+  .tray-panel { padding: 8px 9px 8px; border-radius: 16px; }
+  .tray-head { margin-bottom: 5px; }
+  .tray-head b { font-size: 12.5px; }
+  .tray-head span { font-size: 10.5px; }
+  .tray { margin: 0 -3px; padding: 2px 3px 4px; }
+  .part-card { flex: 0 0 92px; min-width: 92px; min-height: 78px; }
+  .tray-art { width: 68px; height: 40px; }
+  .tray-name { font-size: 11px; }
+  .board-tools { top: 7px; right: 7px; font-size: 11px; }
+  .win-card { padding: 16px 15px 14px; }
+  .win-card h2 { font-size: 21px; }
+}
+@media (max-width: 360px) {
+  .brand-text { display: none; }
+  .checklist { grid-template-columns: 1fr; }
+  .board { min-height: 310px; height: 46vh; }
+}
+@media (max-height: 620px) and (min-width: 901px) {
+  .app { height: auto; min-height: 100dvh; overflow: visible; }
+  .board { flex: none; height: 410px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">⚡</div>
+      <div class="brand-text"><b>СхемоЛаб</b><span>конструктор цепей</span></div>
+    </div>
+    <nav class="level-nav" id="levelNav" aria-label="Уровни"></nav>
+    <button class="round-btn" id="helpBtn" type="button" aria-label="Как играть">?</button>
+  </header>
+
+  <main class="layout">
+    <aside class="mission" id="mission">
+      <div class="mission-top">
+        <span class="kicker" id="levelKicker">Задание 1</span>
+        <h1 id="levelTitle">Первая лампочка</h1>
+        <p id="levelStory"></p>
+      </div>
+      <div class="goal-head"><span>Цель</span><span class="goal-count" id="goalCount">0 / 2</span></div>
+      <ul class="checklist" id="checklist"></ul>
+      <p class="check-feedback" id="checkFeedback" role="status" aria-live="polite"></p>
+      <div class="hint-box" id="hintBox" hidden></div>
+      <div class="mission-actions">
+        <button class="btn btn-light" id="hintBtn" type="button">Подсказка</button>
+        <button class="btn btn-light" id="resetBtn" type="button">Сбросить</button>
+      </div>
+      <button class="btn btn-primary check-btn" id="checkBtn" type="button">Проверить цепь</button>
+      <div class="how-mini">
+        <b>Как соединять</b>
+        <span>Потяни от одного контакта к другому — или нажми на два контакта по очереди.</span>
+      </div>
+    </aside>
+
+    <section class="desk" aria-label="Рабочий стол">
+      <div class="status-bar" id="statusBar" role="status" aria-live="polite">
+        <span class="status-light" aria-hidden="true"></span>
+        <span class="status-text" id="statusText">Цепь разомкнута</span>
+        <span class="ammeter" id="ammeter" title="Ток в цепи">0,00 А</span>
+      </div>
+      <div class="board" id="board">
+        <svg class="wire-layer" id="wireLayer" aria-hidden="true" />
+        <div class="parts-layer" id="partsLayer"></div>
+        <div class="board-tools" id="boardTools" hidden>
+          <span id="boardToolsText">Выбрано</span>
+          <button type="button" id="deleteSelected">Удалить</button>
+        </div>
+        <div class="notice" id="notice" role="status"></div>
+        <div class="win-layer" id="winLayer" aria-hidden="true">
+          <div class="win-card" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+            <div class="win-sparks" id="winSparks" aria-hidden="true"></div>
+            <div class="win-icon">✓</div>
+            <h2 id="winTitle">Цепь собрана!</h2>
+            <p id="winText"></p>
+            <div class="win-actions">
+              <button class="btn btn-primary" id="nextBtn" type="button">Следующий уровень →</button>
+              <button class="btn btn-light" id="stayBtn" type="button">Посмотреть схему</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="tray-panel">
+        <div class="tray-head">
+          <b>Детали</b>
+          <span id="trayHint">Нажми или перетащи на стол</span>
+        </div>
+        <div class="tray" id="tray"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal" id="helpModal" aria-hidden="true">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <button class="modal-close" id="helpCloseX" type="button" aria-label="Закрыть">×</button>
+    <span class="kicker">Инструкция</span>
+    <h2 id="helpTitle">Как собрать цепь</h2>
+    <p class="help-lead">Только батарейка, провода и детали — без Arduino и пайки, как в Tinkercad Circuits.</p>
+    <ol class="help-steps">
+      <li><span>1</span><div><b>Добавь детали</b><p>Нажми на деталь внизу или перетащи её на рабочий стол.</p></div></li>
+      <li><span>2</span><div><b>Соедини контакты</b><p>Потяни от круглого контакта к другому. Или нажми на один контакт, затем на второй.</p></div></li>
+      <li><span>3</span><div><b>Замкни выключатель</b><p>Нажми на корпус выключателя — рычаг переключится.</p></div></li>
+      <li><span>4</span><div><b>Проверь цепь</b><p>Ток пойдёт от «+» батарейки через нагрузку к «−». Лампы засветятся, мотор закрутится.</p></div></li>
+    </ol>
+    <div class="help-tip"><b>Безопасность:</b> в игре используется батарейка 9 В. Не соединяй «+» и «−» напрямую — это короткое замыкание.</div>
+    <button class="btn btn-primary" id="helpClose" type="button">Понятно</button>
+  </div>
+</div>
+<script>(function () {
+  'use strict';
+
+  function artSVG(type, opts) {
+    opts = opts || {};
+    var uid = String(opts.uid || type).replace(/[^a-zA-Z0-9_-]/g, '');
+    var closed = opts.closed !== false;
+    var ohms = Number(opts.ohms) || 10;
+
+    if (type === 'battery') {
+      return '<svg viewBox="0 0 154 86" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+        '<defs><linearGradient id="bat-' + uid + '" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0" stop-color="#ffcb3d"/><stop offset="1" stop-color="#ff9a08"/></linearGradient></defs>' +
+        '<rect x="8" y="15" width="138" height="61" rx="15" fill="#12243d" opacity=".18"/>' +
+        '<rect x="8" y="10" width="138" height="61" rx="15" fill="url(#bat-' + uid + ')" stroke="#12243d" stroke-width="3.5"/>' +
+        '<rect x="16" y="16" width="122" height="12" rx="6" fill="#fff" opacity=".24"/>' +
+        '<rect x="50" y="27" width="54" height="31" rx="7" fill="#12243d"/>' +
+        '<text x="77" y="49" text-anchor="middle" font-size="21" font-weight="900" fill="#ffd43b" font-family="Arial, sans-serif">9 В</text>' +
+        '<path d="M128 24 l-7 12 h6 l-5 11 11-14 h-6 l5-9z" fill="#12243d" opacity=".7"/>' +
+        '<text x="77" y="67" text-anchor="middle" font-size="6.5" font-weight="800" letter-spacing="1.1" fill="#5a3900" font-family="Arial, sans-serif">БАТАРЕЙКА</text>' +
+        '</svg>';
+    }
+
+    if (type === 'lamp') {
+      return '<svg viewBox="0 0 108 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+        '<defs><radialGradient id="lampGlow-' + uid + '">' +
+        '<stop offset="0" stop-color="#ffe169" stop-opacity=".95"/><stop offset="1" stop-color="#ffd43b" stop-opacity="0"/>' +
+        '</radialGradient></defs>' +
+        '<circle class="lamp-glow" cx="54" cy="34" r="38" fill="url(#lampGlow-' + uid + ')"/>' +
+        '<g class="lamp-ray" stroke="#f59e0b" stroke-width="3" stroke-linecap="round">' +
+        '<line x1="16" y1="18" x2="22" y2="23"/><line x1="92" y1="18" x2="86" y2="23"/>' +
+        '<line x1="54" y1="1" x2="54" y2="7"/><line x1="7" y1="40" x2="13" y2="39"/>' +
+        '<line x1="101" y1="40" x2="95" y2="39"/></g>' +
+        '<path d="M14 64 C 22 66, 30 68, 42 68" fill="none" stroke="#8595ab" stroke-width="5" stroke-linecap="round"/>' +
+        '<path d="M94 64 C 84 66, 76 68, 66 68" fill="none" stroke="#8595ab" stroke-width="5" stroke-linecap="round"/>' +
+        '<rect x="40" y="56" width="28" height="20" rx="5" fill="#cbd5e1" stroke="#12243d" stroke-width="2.8"/>' +
+        '<path d="M43 62 h22 M43 67 h22 M44 72 h20" stroke="#64748b" stroke-width="2" stroke-linecap="round"/>' +
+        '<circle class="lamp-glass" cx="54" cy="34" r="25" fill="#fff7d6" stroke="#12243d" stroke-width="3.2"/>' +
+        '<path d="M39 29 A 17 17 0 0 1 50 19" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".85"/>' +
+        '<path class="filament" d="M45 43 L49 31 L54 41 L59 31 L63 43" fill="none" stroke="#a27c3f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '</svg>';
+    }
+
+    if (type === 'switch') {
+      var ex = closed ? 96 : 83;
+      var ey = closed ? 43 : 8;
+      var dot = closed ? '#22c55e' : '#cbd5e1';
+      return '<svg viewBox="0 0 136 82" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+        '<path d="M18 48 H28 M108 48 H118" stroke="#8595ab" stroke-width="5" stroke-linecap="round"/>' +
+        '<rect x="28" y="36" width="80" height="30" rx="14" fill="#12243d" opacity=".16"/>' +
+        '<rect class="switch-base" x="28" y="32" width="80" height="30" rx="14" fill="#e2e8f0" stroke="#12243d" stroke-width="3"/>' +
+        '<circle cx="96" cy="47" r="5" fill="' + dot + '" stroke="#12243d" stroke-width="2.2"/>' +
+        '<line x1="42" y1="43" x2="' + ex + '" y2="' + ey + '" stroke="#12243d" stroke-width="7" stroke-linecap="round"/>' +
+        '<line x1="42" y1="43" x2="' + ex + '" y2="' + ey + '" stroke="#ffb703" stroke-width="3" stroke-linecap="round"/>' +
+        '<circle cx="42" cy="44" r="6" fill="#ffd43b" stroke="#12243d" stroke-width="2.5"/>' +
+        '</svg>';
+    }
+
+    if (type === 'resistor') {
+      var band2 = ohms >= 100 ? '#16a34a' : '#1f2937';
+      var band3 = ohms >= 100 ? '#7c4a21' : '#1f2937';
+      return '<svg viewBox="0 0 134 72" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+        '<defs><clipPath id="resClip-' + uid + '"><rect x="34" y="21" width="66" height="32" rx="13"/></clipPath></defs>' +
+        '<path d="M14 37 H36 M98 37 H120" stroke="#8595ab" stroke-width="5" stroke-linecap="round"/>' +
+        '<rect x="34" y="23" width="66" height="32" rx="13" fill="#12243d" opacity=".15"/>' +
+        '<rect x="34" y="21" width="66" height="32" rx="13" fill="#f1e3c2" stroke="#12243d" stroke-width="3"/>' +
+        '<g clip-path="url(#resClip-' + uid + ')">' +
+        '<rect x="42" y="21" width="7" height="32" fill="#7c4a21"/>' +
+        '<rect x="55" y="21" width="7" height="32" fill="' + band2 + '"/>' +
+        '<rect x="68" y="21" width="7" height="32" fill="' + band3 + '"/>' +
+        '<rect x="82" y="21" width="6" height="32" fill="#d4a017"/>' +
+        '<path d="M39 27 H94" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".45"/>' +
+        '</g></svg>';
+    }
+
+    if (type === 'motor') {
+      var blade = '<path d="M56 40 C 61 31, 67 20, 59 19 C 54 24, 54 34, 56 40 Z" fill="%C%"/>';
+      return '<svg viewBox="0 0 112 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+        '<defs><radialGradient id="mh-' + uid + '" cx=".35" cy=".3" r=".9">' +
+        '<stop offset="0" stop-color="#f1f5f9"/><stop offset="1" stop-color="#94a3b8"/></radialGradient>' +
+        '<clipPath id="mc-' + uid + '"><circle cx="56" cy="40" r="24"/></clipPath></defs>' +
+        '<path d="M12 64 C 20 62, 30 54, 38 48" fill="none" stroke="#8595ab" stroke-width="5" stroke-linecap="round"/>' +
+        '<path d="M100 64 C 92 62, 82 54, 74 48" fill="none" stroke="#8595ab" stroke-width="5" stroke-linecap="round"/>' +
+        '<rect x="48" y="68" width="16" height="9" rx="3" fill="#64748b" stroke="#12243d" stroke-width="2.5"/>' +
+        '<circle cx="56" cy="42" r="31" fill="#12243d" opacity=".16"/>' +
+        '<circle cx="56" cy="40" r="31" fill="url(#mh-' + uid + ')" stroke="#12243d" stroke-width="3.2"/>' +
+        '<circle cx="56" cy="40" r="24" fill="#12243d"/>' +
+        '<g clip-path="url(#mc-' + uid + ')"><g class="fan">' +
+        blade.replace('%C%', '#ffb703') + blade.replace('%C%', '#38bdf8').replace('M56 40 C 61 31, 67 20, 59 19 C 54 24, 54 34, 56 40 Z', 'M56 40 C 47 45, 34 46, 35 39 C 40 35, 49 36, 56 40 Z') +
+        blade.replace('%C%', '#ffb703').replace('M56 40 C 61 31, 67 20, 59 19 C 54 24, 54 34, 56 40 Z', 'M56 40 C 51 49, 45 60, 53 61 C 58 56, 58 46, 56 40 Z') +
+        blade.replace('%C%', '#38bdf8').replace('M56 40 C 61 31, 67 20, 59 19 C 54 24, 54 34, 56 40 Z', 'M56 40 C 65 35, 78 34, 77 41 C 72 45, 63 44, 56 40 Z') +
+        '</g></g>' +
+        '<circle cx="56" cy="40" r="6" fill="#f8fafc" stroke="#12243d" stroke-width="2.5"/>' +
+        '<circle cx="56" cy="40" r="2" fill="#12243d"/>' +
+        '</svg>';
+    }
+
+    if (type === 'led') {
+      return '<svg viewBox="0 0 122 98" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+        '<defs><radialGradient id="ledGlow-' + uid + '">' +
+        '<stop offset="0" stop-color="#ff6b6b" stop-opacity=".9"/><stop offset="1" stop-color="#ff3b3b" stop-opacity="0"/>' +
+        '</radialGradient></defs>' +
+        '<circle class="led-glow" cx="61" cy="40" r="38" fill="url(#ledGlow-' + uid + ')"/>' +
+        '<path d="M16 72 L44 60" stroke="#8595ab" stroke-width="5" stroke-linecap="round"/>' +
+        '<path d="M106 72 L78 60" stroke="#8595ab" stroke-width="5" stroke-linecap="round"/>' +
+        '<path class="led-dome" d="M36 58 V44 A25 25 0 0 1 86 44 V58 Z" fill="#c65a5a" stroke="#12243d" stroke-width="3.2" stroke-linejoin="round"/>' +
+        '<ellipse cx="52" cy="30" rx="7" ry="10" fill="#fff" opacity=".32" transform="rotate(-25 52 30)"/>' +
+        '<rect x="34" y="56" width="54" height="7" rx="3.5" fill="#fca5a5" stroke="#12243d" stroke-width="2.5"/>' +
+        '</svg>';
+    }
+
+    return '';
+  }
+
+  window.CircuitArt = { artSVG: artSVG };
+})();
+</script>
+<script>(function (root) {
+  'use strict';
+
+  var V_BAT = 9;
+  var R_INT = 0.8;
+  var R_LAMP = 12;
+  var R_MOTOR = 8;
+  var R_LED = 120;
+  var R_SWITCH = 0.01;
+  var SHORT_CURRENT = 6;
+  var LED_ON_MIN = 0.008;
+  var LED_MAX = 0.05;
+  var LAMP_ON_POWER = 0.8;
+  var MOTOR_ON_CURRENT = 0.15;
+  var EPS = 1e-8;
+
+  function termKey(partId, term) {
+    return String(partId) + ':' + String(term);
+  }
+
+  function DSU() {
+    this.parent = Object.create(null);
+    this.rank = Object.create(null);
+  }
+  DSU.prototype.add = function (x) {
+    if (!(x in this.parent)) { this.parent[x] = x; this.rank[x] = 0; }
+  };
+  DSU.prototype.find = function (x) {
+    this.add(x);
+    var p = this.parent[x];
+    while (p !== this.parent[p]) {
+      this.parent[p] = this.parent[this.parent[p]];
+      p = this.parent[p];
+    }
+    this.parent[x] = p;
+    return p;
+  };
+  DSU.prototype.union = function (a, b) {
+    var ra = this.find(a), rb = this.find(b);
+    if (ra === rb) return;
+    if (this.rank[ra] < this.rank[rb]) { this.parent[ra] = rb; }
+    else if (this.rank[ra] > this.rank[rb]) { this.parent[rb] = ra; }
+    else { this.parent[rb] = ra; this.rank[ra]++; }
+  };
+
+  function wiresDSU(wires) {
+    var dsu = new DSU();
+    for (var i = 0; i < wires.length; i++) {
+      var w = wires[i];
+      dsu.union(termKey(w.a.part, w.a.term), termKey(w.b.part, w.b.term));
+    }
+    return dsu;
+  }
+
+  function connectedByWires(wires, a, b) {
+    if (a.part === b.part && a.term === b.term) return true;
+    var dsu = wiresDSU(wires);
+    return dsu.find(termKey(a.part, a.term)) === dsu.find(termKey(b.part, b.term));
+  }
+
+  function gauss(A, b) {
+    var n = b.length, i, j, k, col, piv, maxAbs, tmp, f;
+    for (col = 0; col < n; col++) {
+      piv = col; maxAbs = Math.abs(A[col][col]);
+      for (i = col + 1; i < n; i++) {
+        if (Math.abs(A[i][col]) > maxAbs) { maxAbs = Math.abs(A[i][col]); piv = i; }
+      }
+      if (maxAbs < 1e-14) continue;
+      if (piv !== col) {
+        tmp = A[col]; A[col] = A[piv]; A[piv] = tmp;
+        tmp = b[col]; b[col] = b[piv]; b[piv] = tmp;
+      }
+      for (i = col + 1; i < n; i++) {
+        f = A[i][col] / A[col][col];
+        if (Math.abs(f) < 1e-18) continue;
+        for (j = col; j < n; j++) A[i][j] -= f * A[col][j];
+        b[i] -= f * b[col];
+      }
+    }
+    var x = new Array(n);
+    for (i = n - 1; i >= 0; i--) {
+      var s = b[i];
+      for (j = i + 1; j < n; j++) s -= A[i][j] * x[j];
+      x[i] = Math.abs(A[i][i]) > 1e-14 ? s / A[i][i] : 0;
+    }
+    return x;
+  }
+
+  function zeroMetrics(short) {
+    return {
+      short: !!short, batteryCurrent: 0, anyCurrent: false,
+      parts: {}, ledOverload: false, ledReverse: false, powered: false
+    };
+  }
+
+  function solve(parts, wires) {
+    var i, p, w;
+    var dsu = new DSU();
+    for (i = 0; i < parts.length; i++) {
+      dsu.add(termKey(parts[i].id, 0));
+      dsu.add(termKey(parts[i].id, 1));
+    }
+    for (i = 0; i < wires.length; i++) {
+      w = wires[i];
+      dsu.union(termKey(w.a.part, w.a.term), termKey(w.b.part, w.b.term));
+    }
+
+    var batteries = parts.filter(function (x) { return x.type === 'battery'; });
+    for (i = 0; i < batteries.length; i++) {
+      if (dsu.find(termKey(batteries[i].id, 0)) === dsu.find(termKey(batteries[i].id, 1))) {
+        return zeroMetrics(true);
+      }
+    }
+
+    var rootList = [], rootIndex = Object.create(null);
+    for (i = 0; i < parts.length; i++) {
+      for (var t = 0; t < 2; t++) {
+        var r = dsu.find(termKey(parts[i].id, t));
+        if (!(r in rootIndex)) { rootIndex[r] = rootList.length; rootList.push(r); }
+      }
+    }
+    var n = rootList.length;
+    var disabledLED = Object.create(null);
+    var V = new Array(n).fill(0);
+    var iterations = parts.length + 4;
+
+    function idxOf(partId, term) {
+      return rootIndex[dsu.find(termKey(partId, term))];
+    }
+
+    for (var iter = 0; iter < iterations; iter++) {
+      var A = [], b = new Array(n);
+      for (i = 0; i < n; i++) {
+        A.push(new Array(n).fill(0));
+        A[i][i] = EPS;
+        b[i] = 0;
+      }
+      function addEdge(u, v, g) {
+        if (u === v) return;
+        A[u][u] += g; A[v][v] += g;
+        A[u][v] -= g; A[v][u] -= g;
+      }
+
+      for (i = 0; i < batteries.length; i++) {
+        p = batteries[i];
+        var pb = idxOf(p.id, 0), nb = idxOf(p.id, 1);
+        var gInt = 1 / R_INT;
+        addEdge(pb, nb, gInt);
+        b[pb] += V_BAT * gInt;
+        b[nb] -= V_BAT * gInt;
+      }
+
+      for (i = 0; i < parts.length; i++) {
+        p = parts[i];
+        if (p.type === 'battery') continue;
+        var u = idxOf(p.id, 0), v = idxOf(p.id, 1);
+        if (p.type === 'switch') {
+          if (p.closed) addEdge(u, v, 1 / R_SWITCH);
+        } else if (p.type === 'lamp') {
+          addEdge(u, v, 1 / R_LAMP);
+        } else if (p.type === 'motor') {
+          addEdge(u, v, 1 / R_MOTOR);
+        } else if (p.type === 'resistor') {
+          addEdge(u, v, 1 / (Number(p.ohms) || 150));
+        } else if (p.type === 'led') {
+          if (!disabledLED[p.id]) addEdge(u, v, 1 / R_LED);
+        }
+      }
+
+      V = gauss(A, b);
+
+      var changed = false;
+      for (i = 0; i < parts.length; i++) {
+        p = parts[i];
+        if (p.type !== 'led' || disabledLED[p.id]) continue;
+        var lu = idxOf(p.id, 0), lv = idxOf(p.id, 1);
+        var ledI = (V[lu] - V[lv]) / R_LED;
+        if (ledI < -1e-5) { disabledLED[p.id] = true; changed = true; }
+      }
+      if (!changed) break;
+    }
+
+    var metrics = { short: false, batteryCurrent: 0, anyCurrent: false, parts: {}, ledOverload: false, ledReverse: false, powered: false };
+    var totalSupply = 0;
+
+    for (i = 0; i < batteries.length; i++) {
+      p = batteries[i];
+      var bp = V[rootIndex[dsu.find(termKey(p.id, 0))]];
+      var bn = V[rootIndex[dsu.find(termKey(p.id, 1))]];
+      var ib = (V_BAT - (bp - bn)) / R_INT;
+      if (ib > SHORT_CURRENT) metrics.short = true;
+      totalSupply += ib;
+    }
+    metrics.batteryCurrent = Math.max(0, totalSupply);
+    metrics.anyCurrent = !metrics.short && Math.abs(totalSupply) > 0.005;
+    metrics.powered = metrics.anyCurrent;
+
+    for (i = 0; i < parts.length; i++) {
+      p = parts[i];
+      var iu = idxOf(p.id, 0), iv = idxOf(p.id, 1);
+      var va = V[iu], vb = V[iv];
+      var m = { voltage: va - vb, current: 0, power: 0, on: false, overload: false, reverse: false };
+      if (p.type === 'battery') {
+        m.current = (V_BAT - (va - vb)) / R_INT;
+        m.on = Math.abs(m.current) > 0.005 && !metrics.short;
+      } else if (p.type === 'switch') {
+        m.current = p.closed ? (va - vb) / R_SWITCH : 0;
+        m.on = !!p.closed;
+      } else if (p.type === 'lamp') {
+        m.current = (va - vb) / R_LAMP;
+        m.power = m.current * m.current * R_LAMP;
+        m.on = !metrics.short && m.power >= LAMP_ON_POWER;
+      } else if (p.type === 'motor') {
+        m.current = (va - vb) / R_MOTOR;
+        m.on = !metrics.short && Math.abs(m.current) >= MOTOR_ON_CURRENT;
+      } else if (p.type === 'resistor') {
+        var rr = Number(p.ohms) || 150;
+        m.current = (va - vb) / rr;
+        m.power = m.current * m.current * rr;
+        m.on = !metrics.short && Math.abs(m.current) >= 0.02;
+      } else if (p.type === 'led') {
+        if (disabledLED[p.id]) {
+          m.current = 0;
+          m.reverse = (va - vb) < -0.5;
+        } else {
+          m.current = (va - vb) / R_LED;
+          m.overload = m.current > LED_MAX;
+          m.on = !metrics.short && m.current >= LED_ON_MIN && m.current <= LED_MAX;
+        }
+        if (m.overload) metrics.ledOverload = true;
+        if (m.reverse) metrics.ledReverse = true;
+      }
+      if (metrics.short) m.on = false;
+      metrics.parts[p.id] = m;
+    }
+
+    return metrics;
+  }
+
+  root.CircuitSolver = {
+    solve: solve,
+    connectedByWires: connectedByWires,
+    termKey: termKey,
+    constants: { V_BAT: V_BAT, R_INT: R_INT, R_LAMP: R_LAMP, R_MOTOR: R_MOTOR, R_LED: R_LED, LED_MAX: LED_MAX }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>(function () {
+  'use strict';
+
+  var Art = window.CircuitArt;
+  var Solver = window.CircuitSolver;
+  var $ = function (id) { return document.getElementById(id); };
+
+  var DIMS = {
+    battery: { w: 154, h: 86, tag: 'Батарейка 9 В' },
+    lamp: { w: 108, h: 96, tag: 'Лампа' },
+    switch: { w: 136, h: 82, tag: 'Выключатель' },
+    resistor: { w: 134, h: 72, tag: 'Резистор' },
+    motor: { w: 112, h: 96, tag: 'Мотор' },
+    led: { w: 122, h: 98, tag: 'Светодиод' }
+  };
+  var TERMS = {
+    battery: [{ x: 30, y: 52, label: '+', kind: 'plus', name: 'плюс' }, { x: 124, y: 52, label: '−', kind: 'minus', name: 'минус' }],
+    lamp: [{ x: 14, y: 64, kind: '', name: 'контакт 1' }, { x: 94, y: 64, kind: '', name: 'контакт 2' }],
+    switch: [{ x: 18, y: 48, kind: '', name: 'контакт 1' }, { x: 118, y: 48, kind: '', name: 'контакт 2' }],
+    resistor: [{ x: 14, y: 37, kind: '', name: 'контакт 1' }, { x: 120, y: 37, kind: '', name: 'контакт 2' }],
+    motor: [{ x: 12, y: 64, kind: '', name: 'контакт 1' }, { x: 100, y: 64, kind: '', name: 'контакт 2' }],
+    led: [{ x: 16, y: 72, label: 'A', kind: 'anode', name: 'анод A' }, { x: 106, y: 72, label: 'K', kind: 'cathode', name: 'катод K' }]
+  };
+  var WIRE_COLORS = ['#2563eb', '#f97316', '#0d9488', '#9333ea', '#dc2626', '#0891b2'];
+
+  function anyOn(ctx, type) {
+    return ctx.state.parts.some(function (p) {
+      return p.type === type && ctx.sim.parts[p.id] && ctx.sim.parts[p.id].on;
+    });
+  }
+  function switchClosed(ctx) {
+    return ctx.state.parts.some(function (p) { return p.type === 'switch' && p.closed; });
+  }
+  function loadOn(ctx) {
+    return anyOn(ctx, 'lamp') || anyOn(ctx, 'motor') || anyOn(ctx, 'led');
+  }
+
+  var LEVELS = [
+    {
+      id: 'first', title: 'Первая лампочка',
+      story: 'Собери простую цепь: батарейка 9 В и лампочка. Провода должны замкнуть круг от «+» к «−».',
+      hint: 'Добавь батарейку и лампу. Соедини «+» с одним контактом лампы, а «−» — с другим.',
+      inventory: [{ type: 'battery', count: 1 }, { type: 'lamp', count: 1 }],
+      winText: 'Ток прошёл от «+» батарейки через лампу к «−» — и лампа зажглась!',
+      checks: [
+        { id: 'closed', label: 'Цепь замкнута', ok: function (c) { return c.sim.anyCurrent; }, fail: 'Провода не образуют замкнутый круг от «+» к «−».' },
+        { id: 'lamp', label: 'Лампа горит', ok: function (c) { return anyOn(c, 'lamp'); }, fail: 'Лампе не хватает тока — проверь оба провода.' }
+      ]
+    },
+    {
+      id: 'switch', title: 'Рубильник',
+      story: 'Добавь выключатель между батарейкой и лампой. Щёлкни по его корпусу, чтобы замкнуть цепь.',
+      hint: 'Соедини выключатель последовательно: батарейка → выключатель → лампа → батарейка. Нажми на корпус выключателя.',
+      inventory: [{ type: 'battery', count: 1 }, { type: 'switch', count: 1 }, { type: 'lamp', count: 1 }],
+      winText: 'Выключатель замкнул цепь — ток пошёл, и лампа засветилась.',
+      checks: [
+        { id: 'closed', label: 'Цепь замкнута', ok: function (c) { return c.sim.anyCurrent; }, fail: 'Провода не образуют замкнутый круг.' },
+        { id: 'switch', label: 'Выключатель замкнут', ok: switchClosed, fail: 'Нажми на корпус выключателя — рычаг должен опуститься.' },
+        { id: 'lamp', label: 'Лампа горит', ok: function (c) { return anyOn(c, 'lamp'); }, fail: 'Лампа не горит — проверь соединения выключателя.' }
+      ]
+    },
+    {
+      id: 'resistor', title: 'Резистор в деле',
+      story: 'Поставь резистор 10 Ω в цепь последовательно с лампой. Он ограничит ток, а лампа всё равно засветится.',
+      hint: 'Соедини по кругу: батарейка → выключатель → резистор 10 Ω → лампа → батарейка. Не забудь замкнуть выключатель.',
+      inventory: [{ type: 'battery', count: 1 }, { type: 'switch', count: 1 }, { type: 'resistor', ohms: 10, count: 1 }, { type: 'lamp', count: 1 }],
+      winText: 'Резистор ограничил ток, но лампе всё равно хватило энергии для яркого света.',
+      checks: [
+        { id: 'switch', label: 'Выключатель замкнут', ok: switchClosed, fail: 'Нажми на корпус выключателя.' },
+        { id: 'resistor', label: 'Резистор в цепи', ok: function (c) { return anyOn(c, 'resistor'); }, fail: 'Резистор 10 Ω пока не включён в цепь последовательно.' },
+        { id: 'lamp', label: 'Лампа горит', ok: function (c) { return anyOn(c, 'lamp'); }, fail: 'Лампа не горит — проверь, что все детали образуют один круг.' }
+      ]
+    },
+    {
+      id: 'motor', title: 'Мотор и свет',
+      story: 'Собери последовательную цепь из лампы и мотора. Ток должен крутить мотор и зажигать лампу одновременно.',
+      hint: 'Соедини батарейку, выключатель, лампу и мотор в один круг. Замкни выключатель.',
+      inventory: [{ type: 'battery', count: 1 }, { type: 'switch', count: 1 }, { type: 'lamp', count: 1 }, { type: 'motor', count: 1 }],
+      winText: 'Одна цепь — две нагрузки: лампа светится, а мотор весело крутится.',
+      checks: [
+        { id: 'switch', label: 'Выключатель замкнут', ok: switchClosed, fail: 'Нажми на корпус выключателя.' },
+        { id: 'lamp', label: 'Лампа горит', ok: function (c) { return anyOn(c, 'lamp'); }, fail: 'Лампа не горит — проверь цепь.' },
+        { id: 'motor', label: 'Мотор вращается', ok: function (c) { return anyOn(c, 'motor'); }, fail: 'Мотор не вращается — проверь, что он включён в цепь.' },
+        { id: 'safe', label: 'Нет короткого замыкания', ok: function (c) { return !c.sim.short; }, fail: 'Короткое замыкание: убери прямую перемычку от «+» к «−».' }
+      ]
+    },
+    {
+      id: 'led', title: 'Светодиод',
+      story: 'Светодиод светится только при правильной полярности и боится большого тока. Подключи его через резистор 150 Ω: A — к «+», K — к «−».',
+      hint: 'Используй резистор 150 Ω. Соедини «+» батарейки (через выключатель) с контактом A, а K — с «−». Контакт K — короткая ножка.',
+      inventory: [{ type: 'battery', count: 1 }, { type: 'switch', count: 1 }, { type: 'resistor', ohms: 150, count: 1 }, { type: 'led', count: 1 }],
+      winText: 'Резистор ограничил ток, а светодиод включён в прямом направлении — он светится ровно и безопасно.',
+      checks: [
+        { id: 'switch', label: 'Выключатель замкнут', ok: switchClosed, fail: 'Нажми на корпус выключателя.' },
+        { id: 'resistor', label: 'Резистор 150 Ω в цепи', ok: function (c) { return anyOn(c, 'resistor'); }, fail: 'Резистор 150 Ω должен стоять в одной цепи со светодиодом.' },
+        { id: 'led', label: 'Светодиод горит', ok: function (c) { return anyOn(c, 'led'); }, fail: 'Проверь полярность: A — к «+», K — к «−», и добавь резистор 150 Ω.' },
+        { id: 'safe', label: 'Нет перегрузки', ok: function (c) { return !c.sim.ledOverload; }, fail: 'Светодиод перегружен: без резистора ток слишком большой.' }
+      ]
+    },
+    {
+      id: 'sandbox', title: 'Свободная сборка',
+      story: 'Здесь нет задания: пробуй любые комбинации деталей. Что зажжётся, закрутится или перегорит?',
+      hint: 'Например, собери лампу и мотор параллельно или проверь, что будет со светодиодом без резистора.',
+      inventory: [
+        { type: 'battery', count: 1 }, { type: 'lamp', count: 2 }, { type: 'motor', count: 1 },
+        { type: 'switch', count: 2 }, { type: 'resistor', ohms: 10, count: 1 },
+        { type: 'resistor', ohms: 150, count: 1 }, { type: 'led', count: 1 }
+      ],
+      checks: [
+        { id: 'flow', label: 'Ток идёт по цепи', ok: function (c) { return c.sim.anyCurrent; }, fail: 'Цепь пока разомкнута.' },
+        { id: 'load', label: 'Нагрузка работает', ok: loadOn, fail: 'Ни лампа, ни мотор, ни светодиод пока не работают.' },
+        { id: 'safe', label: 'Без короткого замыкания', ok: function (c) { return !c.sim.short; }, fail: 'Убери перемычку между «+» и «−».' },
+        { id: 'over', label: 'Без перегрузки', ok: function (c) { return !c.sim.ledOverload; }, fail: 'Светодиоду нужен резистор 150 Ω.' }
+      ]
+    }
+  ];
+
+  var els = {
+    board: $('board'), wireLayer: $('wireLayer'), partsLayer: $('partsLayer'), tray: $('tray'),
+    levelNav: $('levelNav'), checklist: $('checklist'), goalCount: $('goalCount'),
+    checkFeedback: $('checkFeedback'), hintBox: $('hintBox'), hintBtn: $('hintBtn'), resetBtn: $('resetBtn'),
+    checkBtn: $('checkBtn'), levelKicker: $('levelKicker'), levelTitle: $('levelTitle'), levelStory: $('levelStory'),
+    statusBar: $('statusBar'), statusText: $('statusText'), ammeter: $('ammeter'),
+    boardTools: $('boardTools'), boardToolsText: $('boardToolsText'), deleteSelected: $('deleteSelected'),
+    notice: $('notice'), winLayer: $('winLayer'), winTitle: $('winTitle'), winText: $('winText'), winSparks: $('winSparks'),
+    nextBtn: $('nextBtn'), stayBtn: $('stayBtn'), helpModal: $('helpModal'), helpBtn: $('helpBtn'),
+    helpClose: $('helpClose'), helpCloseX: $('helpCloseX'), trayHint: $('trayHint')
+  };
+
+  var STORAGE_KEY = 'schemlab-progress-v1';
+  function loadSolved() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr.filter(function (x) { return typeof x === 'string'; }) : [];
+    } catch (e) { return []; }
+  }
+  function saveSolved() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.solved)); } catch (e) {}
+  }
+
+  var state = {
+    level: 0, parts: [], wires: [], nextId: 1, nextWire: 1, wireColorIdx: 0,
+    selectedPart: null, selectedWire: null, pendingTerm: null,
+    solved: loadSolved(), celebrated: false, winOpen: false, winScheduled: false,
+    attempt: 0, winTimer: 0, hintOpen: false, feedback: '', noticeTimer: 0
+  };
+  var previewPos = null;
+  var partDrag = null;
+  var termGesture = null;
+  var trayDrag = null;
+  var suppressTrayClick = false;
+
+  function currentLevel() { return LEVELS[state.level]; }
+  function invKey(item) { return item.type + ':' + (item.ohms || 0); }
+  function inventory() { return currentLevel().inventory; }
+  function invItemByKey(key) { return inventory().filter(function (i) { return invKey(i) === key; })[0] || null; }
+  function partLabel(p) {
+    if (p.type === 'resistor') return 'Резистор ' + p.ohms + ' Ω';
+    return DIMS[p.type].tag;
+  }
+  function trayLabel(item) {
+    if (item.type === 'resistor') return 'Резистор ' + item.ohms + ' Ω';
+    return DIMS[item.type].tag;
+  }
+  function getPart(id) { return state.parts.filter(function (p) { return p.id === id; })[0] || null; }
+  function getWire(id) { return state.wires.filter(function (w) { return w.id === id; })[0] || null; }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+  function fmtAmp(a) { return (Math.round(a * 100) / 100).toFixed(2).replace('.', ',') + ' А'; }
+  function boardOrigin() {
+    var r = els.board.getBoundingClientRect();
+    return { x: r.left + els.board.clientLeft, y: r.top + els.board.clientTop, w: els.board.clientWidth, h: els.board.clientHeight };
+  }
+  function clientToBoard(cx, cy) {
+    var o = boardOrigin();
+    return { x: clamp(cx - o.x, 0, o.w), y: clamp(cy - o.y, 0, o.h) };
+  }
+  function clampPart(p) {
+    var o = boardOrigin(), d = DIMS[p.type], m = 8;
+    p.x = clamp(p.x, m, Math.max(m, o.w - d.w - m));
+    p.y = clamp(p.y, m, Math.max(m, o.h - d.h - 28));
+  }
+  function rectsOverlap(a, b) {
+    return a.x < b.x + b.w + 8 && a.x + a.w + 8 > b.x && a.y < b.y + b.h + 8 && a.y + a.h + 8 > b.y;
+  }
+  function autoPlace(type) {
+    var d = DIMS[type], o = boardOrigin();
+    var bw = o.w || 720, bh = o.h || 420;
+    var slots = [
+      { ax: 0.04, ay: 0.08 }, { ax: 0.96, ay: 0.08 }, { ax: 0.5, ay: 0.42 },
+      { ax: 0.04, ay: 0.62 }, { ax: 0.96, ay: 0.62 }, { ax: 0.5, ay: 0.1 },
+      { ax: 0.3, ay: 0.72 }, { ax: 0.7, ay: 0.3 }
+    ];
+    var existing = state.parts.map(function (p) {
+      var pd = DIMS[p.type];
+      return { x: p.x, y: p.y, w: pd.w, h: pd.h + 18 };
+    });
+    for (var i = 0; i < slots.length; i++) {
+      var s = slots[i];
+      var x = clamp((bw - d.w) * s.ax, 8, Math.max(8, bw - d.w - 8));
+      var y = clamp((bh - d.h - 18) * s.ay + 6, 8, Math.max(8, bh - d.h - 28));
+      var cand = { x: x, y: y, w: d.w, h: d.h + 18 };
+      var hit = existing.some(function (r) { return rectsOverlap(cand, r); });
+      if (!hit) return { x: x, y: y };
+    }
+    var shift = (state.parts.length % 5) * 16;
+    return {
+      x: clamp((bw - d.w) / 2 + shift, 8, Math.max(8, bw - d.w - 8)),
+      y: clamp((bh - d.h - 18) / 2 + shift, 8, Math.max(8, bh - d.h - 28))
+    };
+  }
+  function countUsed(item) {
+    return state.parts.filter(function (p) {
+      return p.type === item.type && (item.type !== 'resistor' || Number(p.ohms) === Number(item.ohms));
+    }).length;
+  }
+
+  /* ---------- Симуляция ---------- */
+  function computeSim() {
+    var partsInput = state.parts.map(function (p) {
+      return { id: p.id, type: p.type, ohms: p.ohms, closed: !!p.closed };
+    });
+    return Solver.solve(partsInput, state.wires);
+  }
+  function evaluateChecks(sim) {
+    var ctx = { state: state, sim: sim, parts: state.parts };
+    return currentLevel().checks.map(function (c) {
+      var ok = false;
+      try { ok = !!c.ok(ctx); } catch (e) { ok = false; }
+      return { id: c.id, label: c.label, ok: ok, fail: c.fail || '' };
+    });
+  }
+
+  /* ---------- Победа и смена состояния ---------- */
+  function spawnSparks() {
+    if (!els.winSparks) return;
+    var colors = ['#ffb703', '#2563eb', '#0fb286', '#ff5d47', '#9333ea', '#38bdf8'];
+    var html = '';
+    for (var i = 0; i < 22; i++) {
+      var x = Math.round(Math.random() * 96) + '%';
+      var c = colors[i % colors.length];
+      var delay = (Math.random() * 0.35).toFixed(2) + 's';
+      var dur = (1.1 + Math.random() * 0.9).toFixed(2) + 's';
+      html += '<span style="--x:' + x + ';--c:' + c + ';--d:' + delay + ';--t:' + dur + '"></span>';
+    }
+    els.winSparks.innerHTML = html;
+  }
+  function closeWin(keepCelebrated) {
+    els.winLayer.classList.remove('show');
+    els.winLayer.setAttribute('aria-hidden', 'true');
+    state.winOpen = false;
+    if (!keepCelebrated) state.celebrated = false;
+  }
+  function openWin() {
+    var lvl = currentLevel();
+    if (lvl.id === 'sandbox') return;
+    state.celebrated = true;
+    state.winOpen = true;
+    state.winScheduled = false;
+    clearTimeout(state.winTimer);
+    if (state.solved.indexOf(lvl.id) === -1) { state.solved.push(lvl.id); saveSolved(); }
+    els.winTitle.textContent = 'Цепь собрана!';
+    els.winText.textContent = lvl.winText || 'Все условия задания выполнены.';
+    var next = state.level + 1;
+    els.nextBtn.textContent = next >= LEVELS.length - 1 ? 'В свободную сборку →' : 'Следующий уровень →';
+    els.winLayer.classList.add('show');
+    els.winLayer.setAttribute('aria-hidden', 'false');
+    spawnSparks();
+    renderLevelNav();
+    setTimeout(function () { try { els.nextBtn.focus({ preventScroll: true }); } catch (e) { els.nextBtn.focus(); } }, 60);
+  }
+  function clearScheduledWin() {
+    clearTimeout(state.winTimer);
+    state.winScheduled = false;
+  }
+  function beginChange() {
+    state.attempt++;
+    clearScheduledWin();
+    closeWin(false);
+    state.feedback = '';
+    if (els.checkFeedback) els.checkFeedback.textContent = '';
+  }
+  function maybeScheduleWin(results) {
+    var lvl = currentLevel();
+    var allOk = results.length > 0 && results.every(function (r) { return r.ok; });
+    if (lvl.id === 'sandbox' || !allOk) { clearScheduledWin(); return; }
+    if (state.celebrated || state.winScheduled) return;
+    state.winScheduled = true;
+    var attempt = state.attempt, levelIdx = state.level;
+    state.winTimer = setTimeout(function () {
+      state.winScheduled = false;
+      if (state.level !== levelIdx || state.attempt !== attempt) return;
+      var sim2 = computeSim();
+      var res2 = evaluateChecks(sim2);
+      if (res2.length && res2.every(function (r) { return r.ok; })) openWin();
+    }, 480);
+  }
+
+  /* ---------- Действия ---------- */
+  function addPart(item, x, y, silent) {
+    if (!item) return null;
+    if (countUsed(item) >= item.count) { showNotice('Эта деталь уже использована'); return null; }
+    var d = DIMS[item.type];
+    var pos = (typeof x === 'number' && typeof y === 'number') ? { x: x, y: y } : autoPlace(item.type);
+    var p = {
+      id: 'p' + (state.nextId++), type: item.type, ohms: item.ohms,
+      closed: false, x: pos.x, y: pos.y
+    };
+    clampPart(p);
+    beginChange();
+    state.selectedPart = null; state.selectedWire = null; state.pendingTerm = null; previewPos = null;
+    state.parts.push(p);
+    if (!silent) renderAll();
+    return p;
+  }
+  function addWire(a, b, silent) {
+    if (!a || !b) return false;
+    if (a.part === b.part && a.term === b.term) return false;
+    if (Solver.connectedByWires(state.wires, a, b)) {
+      showNotice('Эти контакты уже соединены');
+      return false;
+    }
+    beginChange();
+    state.selectedPart = null; state.selectedWire = null; state.pendingTerm = null; previewPos = null;
+    var w = {
+      id: 'w' + (state.nextWire++), a: { part: a.part, term: Number(a.term) }, b: { part: b.part, term: Number(b.term) },
+      color: WIRE_COLORS[state.wireColorIdx++ % WIRE_COLORS.length]
+    };
+    state.wires.push(w);
+    if (!silent) renderAll();
+    return true;
+  }
+  function deletePart(id) {
+    if (!getPart(id)) return;
+    beginChange();
+    state.parts = state.parts.filter(function (p) { return p.id !== id; });
+    state.wires = state.wires.filter(function (w) { return w.a.part !== id && w.b.part !== id; });
+    if (state.selectedPart === id) state.selectedPart = null;
+    if (state.selectedWire && !getWire(state.selectedWire)) state.selectedWire = null;
+    if (state.pendingTerm && state.pendingTerm.part === id) state.pendingTerm = null;
+    previewPos = null;
+    renderAll();
+    showNotice('Деталь удалена');
+  }
+  function deleteWire(id) {
+    if (!getWire(id)) return;
+    beginChange();
+    state.wires = state.wires.filter(function (w) { return w.id !== id; });
+    if (state.selectedWire === id) state.selectedWire = null;
+    renderAll();
+    showNotice('Провод удалён');
+  }
+  function toggleSwitch(id) {
+    var p = getPart(id);
+    if (!p || p.type !== 'switch') return;
+    beginChange();
+    p.closed = !p.closed;
+    state.pendingTerm = null; previewPos = null;
+    renderAll();
+  }
+  function resetLevel() {
+    beginChange();
+    state.parts = []; state.wires = []; state.wireColorIdx = 0;
+    state.selectedPart = null; state.selectedWire = null; state.pendingTerm = null;
+    previewPos = null; state.hintOpen = false;
+    renderAll();
+    showNotice('Схема очищена');
+  }
+  function loadLevel(index) {
+    index = clamp(Number(index) || 0, 0, LEVELS.length - 1);
+    state.level = index;
+    beginChange();
+    state.parts = []; state.wires = []; state.wireColorIdx = 0;
+    state.selectedPart = null; state.selectedWire = null; state.pendingTerm = null;
+    previewPos = null; state.hintOpen = false;
+    renderAll();
+  }
+  function selectPart(id) {
+    if (!getPart(id)) return;
+    state.selectedPart = id; state.selectedWire = null;
+    state.pendingTerm = null; previewPos = null;
+    renderAll();
+  }
+  function selectWire(id) {
+    if (!getWire(id)) return;
+    state.selectedWire = id; state.selectedPart = null;
+    state.pendingTerm = null; previewPos = null;
+    renderAll();
+  }
+  function clearSelection(render) {
+    state.selectedPart = null; state.selectedWire = null;
+    state.pendingTerm = null; previewPos = null;
+    if (render !== false) renderAll();
+  }
+  function toggleHint() {
+    state.hintOpen = !state.hintOpen;
+    updateHintUI();
+  }
+  function updateHintUI() {
+    els.hintBox.hidden = !state.hintOpen;
+    els.hintBox.textContent = state.hintOpen ? currentLevel().hint : '';
+    els.hintBtn.setAttribute('aria-expanded', String(state.hintOpen));
+  }
+  function showNotice(text) {
+    if (!els.notice) return;
+    els.notice.textContent = text;
+    els.notice.classList.add('show');
+    clearTimeout(state.noticeTimer);
+    state.noticeTimer = setTimeout(function () { els.notice.classList.remove('show'); }, 2200);
+  }
+
+  /* ---------- Отрисовка ---------- */
+  function renderLevelNav() {
+    var html = '';
+    for (var i = 0; i < LEVELS.length; i++) {
+      var l = LEVELS[i];
+      var isSandbox = l.id === 'sandbox';
+      var done = state.solved.indexOf(l.id) !== -1;
+      var cls = 'level-btn' + (i === state.level ? ' active' : '') + (done ? ' done' : '') + (isSandbox ? ' sandbox' : '');
+      var name = isSandbox ? 'Свободная сборка' : 'Уровень ' + (i + 1) + ': ' + l.title;
+      html += '<button class="' + cls + '" type="button" data-level="' + i + '" title="' + esc(name) + '" aria-label="' + esc(name) + '"' +
+        (i === state.level ? ' aria-current="step"' : '') + '>' + (isSandbox ? '∞' : String(i + 1)) + '</button>';
+    }
+    els.levelNav.innerHTML = html;
+  }
+  function renderMissionHeader() {
+    var lvl = currentLevel(), idx = state.level;
+    var isSandbox = lvl.id === 'sandbox';
+    els.levelKicker.textContent = isSandbox ? 'Песочница' : 'Задание ' + (idx + 1) + ' из ' + (LEVELS.length - 1);
+    els.levelTitle.textContent = lvl.title;
+    els.levelStory.textContent = lvl.story;
+    updateHintUI();
+    els.checkBtn.hidden = isSandbox;
+    if (els.trayHint) els.trayHint.textContent = isSandbox ? 'Нажми или перетащи деталь на стол' : 'Нажми или перетащи на стол';
+  }
+  function renderChecklistStructure() {
+    var lvl = currentLevel();
+    els.checklist.innerHTML = lvl.checks.map(function (c) {
+      return '<li data-check="' + esc(c.id) + '"><span class="box" aria-hidden="true"></span><span>' + esc(c.label) + '</span></li>';
+    }).join('');
+  }
+  function renderTray() {
+    var items = inventory();
+    els.tray.innerHTML = items.map(function (item) {
+      var key = invKey(item), used = countUsed(item), dis = used >= item.count;
+      var uid = 'tray-' + key.replace(/[^a-zA-Z0-9]/g, '');
+      var name = trayLabel(item);
+      return '<button class="part-card" type="button" data-key="' + esc(key) + '"' + (dis ? ' disabled' : '') +
+        ' aria-label="' + esc(name) + ', использовано ' + used + ' из ' + item.count + '">' +
+        '<span class="tray-count">' + used + '/' + item.count + '</span>' +
+        '<span class="tray-art">' + Art.artSVG(item.type, { uid: uid, ohms: item.ohms, closed: true }) + '</span>' +
+        '<span class="tray-name">' + esc(name) + '</span></button>';
+    }).join('');
+  }
+  function terminalTitle(p, termIndex) {
+    var t = TERMS[p.type][termIndex];
+    return 'Контакт ' + t.name + ' детали «' + partLabel(p) + '»';
+  }
+  function renderParts() {
+    var linked = {};
+    state.wires.forEach(function (w) {
+      linked[Solver.termKey(w.a.part, w.a.term)] = true;
+      linked[Solver.termKey(w.b.part, w.b.term)] = true;
+    });
+    var html = '';
+    state.parts.forEach(function (p) {
+      var d = DIMS[p.type];
+      var terms = TERMS[p.type].map(function (t, i) {
+        var isPending = state.pendingTerm && state.pendingTerm.part === p.id && Number(state.pendingTerm.term) === i;
+        var isLinked = !!linked[Solver.termKey(p.id, i)];
+        var cls = 'terminal' + (t.kind ? ' ' + t.kind : '') + (isPending ? ' pending' : '') + (isLinked ? ' linked' : '');
+        return '<button class="' + cls + '" type="button" data-part="' + esc(p.id) + '" data-term="' + i + '"' +
+          ' style="left:' + t.x + 'px;top:' + t.y + 'px" aria-label="' + esc(terminalTitle(p, i)) + '"' +
+          ' aria-pressed="' + (isPending ? 'true' : 'false') + '">' + (t.label || '') + '</button>';
+      }).join('');
+      var tagText = p.type === 'switch' ? 'Выключатель · ' + (p.closed ? 'ВКЛ' : 'ВЫКЛ') : partLabel(p);
+      var tagCls = 'part-tag' + (p.type === 'switch' && p.closed ? ' closed' : '');
+      html += '<div class="part part-' + p.type + (state.selectedPart === p.id ? ' selected' : '') + '" data-part="' + esc(p.id) + '"' +
+        ' style="left:' + p.x + 'px;top:' + p.y + 'px;width:' + d.w + 'px;height:' + d.h + 'px"' +
+        ' role="group" tabindex="0" aria-label="' + esc(partLabel(p)) + '">' +
+        '<div class="part-art">' + Art.artSVG(p.type, { uid: p.id, ohms: p.ohms, closed: !!p.closed }) + '</div>' +
+        '<span class="' + tagCls + '">' + esc(tagText) + '</span>' +
+        terms +
+        '<button class="part-del" type="button" data-del-part="' + esc(p.id) + '" aria-label="Удалить деталь: ' + esc(partLabel(p)) + '">×</button>' +
+        '</div>';
+    });
+    els.partsLayer.innerHTML = html;
+  }
+  function termCenter(partId, term) {
+    var el = els.partsLayer.querySelector('.terminal[data-part="' + partId + '"][data-term="' + term + '"]');
+    if (!el) return null;
+    var o = boardOrigin(), r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2 - o.x, y: r.top + r.height / 2 - o.y };
+  }
+  function wirePathD(p1, p2) {
+    var dx = p2.x - p1.x, dy = p2.y - p1.y;
+    if (Math.abs(dx) >= 36) {
+      var sag = Math.min(58, 18 + Math.abs(dx) * 0.07 + Math.max(0, dy) * 0.12);
+      return 'M ' + p1.x.toFixed(1) + ' ' + p1.y.toFixed(1) + ' C ' + (p1.x + dx * 0.34).toFixed(1) + ' ' + (p1.y + sag).toFixed(1) +
+        ', ' + (p2.x - dx * 0.34).toFixed(1) + ' ' + (p2.y + sag).toFixed(1) + ', ' + p2.x.toFixed(1) + ' ' + p2.y.toFixed(1);
+    }
+    var side = dx >= 0 ? 1 : -1;
+    var off = 46 + Math.min(28, Math.abs(dy) * 0.08);
+    return 'M ' + p1.x.toFixed(1) + ' ' + p1.y.toFixed(1) + ' C ' + (p1.x + side * off).toFixed(1) + ' ' + p1.y.toFixed(1) +
+      ', ' + (p2.x + side * off).toFixed(1) + ' ' + p2.y.toFixed(1) + ', ' + p2.x.toFixed(1) + ' ' + p2.y.toFixed(1);
+  }
+  function getSimOrCompute() {
+    if (!state._sim) state._sim = computeSim();
+    return state._sim;
+  }
+  function renderWiresOnly() {
+    var sim = getSimOrCompute();
+    var live = sim.anyCurrent && !sim.short;
+    var html = '';
+    state.wires.forEach(function (w) {
+      var a = termCenter(w.a.part, w.a.term), b = termCenter(w.b.part, w.b.term);
+      if (!a || !b) return;
+      var d = wirePathD(a, b);
+      var cls = 'wire' + (live ? ' live' : '') + (sim.short ? ' short' : '') + (state.selectedWire === w.id ? ' selected' : '');
+      html += '<g class="' + cls + '" data-wire-group="' + esc(w.id) + '">' +
+        '<path class="wire-shadow" d="' + d + '"/>' +
+        '<path class="wire-line" d="' + d + '" style="stroke:' + w.color + '"/>' +
+        '<path class="wire-flow" d="' + d + '"/>' +
+        '<path class="wire-hit" d="' + d + '" data-wire="' + esc(w.id) + '"/>' +
+        '</g>';
+    });
+    if (state.pendingTerm && previewPos) {
+      var s = termCenter(state.pendingTerm.part, state.pendingTerm.term);
+      if (s) html += '<path class="wire-preview" d="' + wirePathD(s, previewPos) + '"/>';
+    }
+    els.wireLayer.innerHTML = html;
+  }
+  function renderSelectionTools() {
+    var p = state.selectedPart ? getPart(state.selectedPart) : null;
+    var w = state.selectedWire ? getWire(state.selectedWire) : null;
+    if (p) {
+      els.boardTools.hidden = false;
+      els.boardToolsText.textContent = 'Деталь: ' + partLabel(p);
+      els.deleteSelected.textContent = 'Удалить';
+    } else if (w) {
+      els.boardTools.hidden = false;
+      els.boardToolsText.textContent = 'Провод выбран';
+      els.deleteSelected.textContent = 'Удалить';
+    } else {
+      els.boardTools.hidden = true;
+    }
+  }
+  function paintParts(sim) {
+    var nodes = els.partsLayer.querySelectorAll('.part');
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i], id = el.getAttribute('data-part'), p = getPart(id), m = sim.parts[id];
+      if (!p || !m) continue;
+      if (p.type === 'lamp' || p.type === 'motor' || p.type === 'led') {
+        el.classList.toggle('is-on', !!m.on);
+      }
+      if (p.type === 'motor') {
+        el.classList.toggle('rev', !!m.on && m.current < 0);
+      }
+      if (p.type === 'led') {
+        el.classList.toggle('is-overload', !!m.overload);
+      }
+    }
+  }
+  function setStatus(cls, text, amp) {
+    els.statusBar.className = 'status-bar ' + cls;
+    els.statusText.textContent = text;
+    els.ammeter.textContent = amp;
+  }
+  function syncSimulation() {
+    var sim = computeSim();
+    state._sim = sim;
+    paintParts(sim);
+    var live = sim.anyCurrent && !sim.short;
+    var groups = els.wireLayer.querySelectorAll('.wire');
+    for (var i = 0; i < groups.length; i++) {
+      var g = groups[i];
+      g.classList.toggle('live', live);
+      g.classList.toggle('short', !!sim.short);
+      g.classList.toggle('selected', state.selectedWire === g.getAttribute('data-wire-group'));
+    }
+    var lvl = currentLevel();
+    var results = evaluateChecks(sim);
+    var okCount = 0;
+    var lis = els.checklist.querySelectorAll('li');
+    for (i = 0; i < lis.length; i++) {
+      var r = results[i];
+      lis[i].classList.toggle('ok', !!(r && r.ok));
+      var box = lis[i].querySelector('.box');
+      if (box) box.textContent = r && r.ok ? '✓' : '';
+      if (r && r.ok) okCount++;
+    }
+    els.goalCount.textContent = okCount + ' / ' + results.length;
+
+    if (sim.short) {
+      setStatus('short', 'Короткое замыкание! Убери перемычку между «+» и «−»', 'КЗ ⚠');
+    } else if (sim.ledOverload) {
+      setStatus('warn', 'Светодиод перегружен — добавь резистор 150 Ω', fmtAmp(sim.batteryCurrent));
+    } else if (sim.ledReverse) {
+      setStatus('warn', 'Светодиод включён наоборот — поменяй контакты A и K', fmtAmp(sim.batteryCurrent));
+    } else if (sim.anyCurrent) {
+      setStatus('ok', lvl.id === 'sandbox' ? 'Ток идёт — цепь работает' : 'Цепь замкнута — ток идёт', fmtAmp(sim.batteryCurrent));
+    } else {
+      var hasSwitch = state.parts.some(function (p) { return p.type === 'switch'; });
+      setStatus('off', hasSwitch ? 'Цепь разомкнута — проверь провода и выключатель' : 'Цепь разомкнута — соедини контакты', '0,00 А');
+    }
+    maybeScheduleWin(results);
+    return { sim: sim, results: results };
+  }
+  function renderAll() {
+    state._sim = null;
+    renderLevelNav();
+    renderMissionHeader();
+    renderChecklistStructure();
+    renderTray();
+    renderParts();
+    renderSelectionTools();
+    // После вставки DOM считаем геометрию проводов и состояние цепи.
+    var out = syncSimulation();
+    renderWiresOnly();
+    return out;
+  }
+  function checkCurrentLevel() {
+    var lvl = currentLevel();
+    var sim = computeSim();
+    var results = evaluateChecks(sim);
+    if (results.every(function (r) { return r.ok; })) {
+      if (lvl.id === 'sandbox') showNotice('В песочнице всё работает — экспериментируй!');
+      else openWin();
+      return true;
+    }
+    var first = results.filter(function (r) { return !r.ok; })[0];
+    state.feedback = first ? (first.fail || ('Не выполнено: ' + first.label)) : '';
+    els.checkFeedback.textContent = state.feedback;
+    if (first) {
+      var li = els.checklist.querySelector('li[data-check="' + first.id + '"]');
+      if (li) {
+        li.classList.remove('nudge');
+        void li.offsetWidth;
+        li.classList.add('nudge');
+        setTimeout(function () { li.classList.remove('nudge'); }, 450);
+      }
+    }
+    return false;
+  }
+
+  window.SchemLab = {
+    state: state, LEVELS: LEVELS, DIMS: DIMS, TERMS: TERMS, WIRE_COLORS: WIRE_COLORS, WORKFLOW_KEY: STORAGE_KEY,
+    els: els, currentLevel: currentLevel, inventory: inventory, invKey: invKey, invItemByKey: invItemByKey,
+    getPart: getPart, getWire: getWire, partLabel: partLabel, clamp: clamp, boardOrigin: boardOrigin,
+    clientToBoard: clientToBoard, clampPart: clampPart, countUsed: countUsed, autoPlace: autoPlace,
+    computeSim: computeSim, evaluateChecks: evaluateChecks, addPart: addPart, addWire: addWire,
+    deletePart: deletePart, deleteWire: deleteWire, toggleSwitch: toggleSwitch, resetLevel: resetLevel,
+    loadLevel: loadLevel, selectPart: selectPart, selectWire: selectWire, clearSelection: clearSelection,
+    toggleHint: toggleHint, updateHintUI: updateHintUI, showNotice: showNotice,
+    renderAll: renderAll, renderWiresOnly: renderWiresOnly, syncSimulation: syncSimulation,
+    renderLevelNav: renderLevelNav, renderParts: renderParts, renderTray: renderTray,
+    renderSelectionTools: renderSelectionTools, paintParts: paintParts,
+    closeWin: closeWin, openWin: openWin, beginChange: beginChange, clearScheduledWin: clearScheduledWin,
+    finishLevelCheck: checkCurrentLevel, setTermGesture: function (g) { termGesture = g; },
+    getTermGesture: function () { return termGesture; }, setPartDrag: function (g) { partDrag = g; },
+    getPartDrag: function () { return partDrag; }, setTrayDrag: function (g) { trayDrag = g; },
+    getTrayDrag: function () { return trayDrag; }, setPreviewPos: function (p) { previewPos = p; },
+    getPreviewPos: function () { return previewPos; }, setSuppressTrayClick: function (v) { suppressTrayClick = !!v; },
+    getSuppressTrayClick: function () { return suppressTrayClick; },
+    terminalCenter: termCenter, wirePathD: wirePathD, fmtAmp: fmtAmp
+  };
+})();
+</script>
+<script>(function () {
+  'use strict';
+
+  var L = window.SchemLab, S = L.state, els = L.els;
+  var wiresQueued = false;
+  var helpOpen = false;
+
+  function scheduleWires() {
+    if (wiresQueued) return;
+    wiresQueued = true;
+    requestAnimationFrame(function () { wiresQueued = false; L.renderWiresOnly(); });
+  }
+  function updatePendingClass() {
+    var p = S.pendingTerm;
+    var nodes = els.partsLayer.querySelectorAll('.terminal');
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      var on = !!(p && p.part === el.getAttribute('data-part') && Number(p.term) === Number(el.getAttribute('data-term')));
+      el.classList.toggle('pending', on);
+      el.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+  function clearDragState() {
+    L.setTermGesture(null);
+    var pd = L.getPartDrag();
+    if (pd && pd.el && pd.el.classList) pd.el.classList.remove('dragging');
+    L.setPartDrag(null);
+    var td = L.getTrayDrag();
+    if (td && td.ghost && td.ghost.parentNode) td.ghost.parentNode.removeChild(td.ghost);
+    L.setTrayDrag(null);
+    L.setPreviewPos(null);
+  }
+
+  /* ---------- Мышь и касания на рабочем столе ---------- */
+  els.board.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    var target = e.target;
+    if (!target || !target.closest) return;
+
+    if (target.closest('.win-layer')) {
+      if (S.winOpen) L.closeWin(true);
+      return;
+    }
+    var del = target.closest('[data-del-part]');
+    if (del) {
+      e.preventDefault(); e.stopPropagation();
+      L.deletePart(del.getAttribute('data-del-part'));
+      return;
+    }
+    var term = target.closest('.terminal');
+    if (term) {
+      e.preventDefault(); e.stopPropagation();
+      L.setTermGesture({
+        part: term.getAttribute('data-part'), term: Number(term.getAttribute('data-term')),
+        sx: e.clientX, sy: e.clientY, moved: false
+      });
+      return;
+    }
+    var partEl = target.closest('.part');
+    if (partEl) {
+      e.preventDefault(); e.stopPropagation();
+      var id = partEl.getAttribute('data-part'), p = L.getPart(id);
+      if (!p) return;
+      L.setPartDrag({ id: id, sx: e.clientX, sy: e.clientY, ox: p.x, oy: p.y, moved: false, el: partEl });
+      return;
+    }
+    var wireHit = target.closest('.wire-hit');
+    if (wireHit) {
+      e.preventDefault(); e.stopPropagation();
+      L.selectWire(wireHit.getAttribute('data-wire'));
+      return;
+    }
+    if (target.closest('.board-tools')) return;
+
+    if (S.selectedPart || S.selectedWire || S.pendingTerm) L.clearSelection(true);
+  });
+
+  window.addEventListener('pointermove', function (e) {
+    var tg = L.getTermGesture();
+    if (tg) {
+      var dx = e.clientX - tg.sx, dy = e.clientY - tg.sy;
+      if (!tg.moved && Math.hypot(dx, dy) > 7) {
+        tg.moved = true;
+        var start = { part: tg.part, term: tg.term };
+        if (!S.pendingTerm || S.pendingTerm.part !== start.part || Number(S.pendingTerm.term) !== start.term) {
+          S.pendingTerm = start;
+          updatePendingClass();
+        }
+      }
+      if (tg.moved) {
+        L.setPreviewPos(L.clientToBoard(e.clientX, e.clientY));
+        scheduleWires();
+      }
+      return;
+    }
+
+    var pd = L.getPartDrag();
+    if (pd) {
+      var pdx = e.clientX - pd.sx, pdy = e.clientY - pd.sy;
+      if (!pd.moved && Math.hypot(pdx, pdy) > 5) {
+        pd.moved = true;
+        if (pd.el && pd.el.classList) pd.el.classList.add('dragging');
+        L.beginChange();
+      }
+      if (pd.moved) {
+        var p = L.getPart(pd.id);
+        if (!p) return;
+        var d = L.DIMS[p.type], o = L.boardOrigin(), m = 8;
+        p.x = L.clamp(pd.ox + pdx, m, Math.max(m, o.w - d.w - m));
+        p.y = L.clamp(pd.oy + pdy, m, Math.max(m, o.h - d.h - 28));
+        if (pd.el) { pd.el.style.left = p.x + 'px'; pd.el.style.top = p.y + 'px'; }
+        scheduleWires();
+      }
+      return;
+    }
+
+    var td = L.getTrayDrag();
+    if (td) {
+      var tdx = e.clientX - td.sx, tdy = e.clientY - td.sy;
+      if (!td.moved && Math.hypot(tdx, tdy) > 7) {
+        td.moved = true;
+        td.ghost = document.createElement('div');
+        td.ghost.className = 'tray-ghost';
+        td.ghost.innerHTML = window.CircuitArt.artSVG(td.item.type, { uid: 'ghost', ohms: td.item.ohms, closed: true });
+        document.body.appendChild(td.ghost);
+      }
+      if (td.moved && td.ghost) {
+        td.ghost.style.left = e.clientX + 'px';
+        td.ghost.style.top = e.clientY + 'px';
+      }
+      return;
+    }
+
+    if (S.pendingTerm && (e.pointerType === 'mouse' || e.pointerType === 'pen')) {
+      L.setPreviewPos(L.clientToBoard(e.clientX, e.clientY));
+      scheduleWires();
+    }
+  });
+
+  window.addEventListener('pointerup', function (e) {
+    var tg = L.getTermGesture();
+    if (tg) {
+      L.setTermGesture(null);
+      var target = null;
+      if (tg.moved) {
+        var elAt = document.elementFromPoint(e.clientX, e.clientY);
+        var termEl = elAt && elAt.closest ? elAt.closest('.terminal') : null;
+        if (termEl) target = { part: termEl.getAttribute('data-part'), term: Number(termEl.getAttribute('data-term')) };
+      } else {
+        target = { part: tg.part, term: tg.term };
+      }
+      L.setPreviewPos(null);
+      if (!target) { L.renderAll(); return; }
+      if (tg.moved) {
+        var start = { part: tg.part, term: tg.term };
+        if (start.part !== target.part || start.term !== target.term) {
+          S.pendingTerm = null;
+          if (!L.addWire(start, target)) L.renderAll();
+        } else {
+          L.renderAll();
+        }
+      } else if (!S.pendingTerm) {
+        S.pendingTerm = target;
+        L.renderAll();
+      } else if (S.pendingTerm.part === target.part && Number(S.pendingTerm.term) === target.term) {
+        S.pendingTerm = null;
+        L.renderAll();
+      } else {
+        var first = S.pendingTerm;
+        S.pendingTerm = null;
+        if (!L.addWire(first, target)) L.renderAll();
+      }
+      return;
+    }
+
+    var pd = L.getPartDrag();
+    if (pd) {
+      L.setPartDrag(null);
+      if (pd.el && pd.el.classList) pd.el.classList.remove('dragging');
+      if (pd.moved) {
+        L.renderWiresOnly();
+        L.syncSimulation();
+      } else {
+        var p = L.getPart(pd.id);
+        if (p && p.type === 'switch') {
+          S.selectedPart = p.id; S.selectedWire = null; S.pendingTerm = null;
+          L.toggleSwitch(p.id);
+        } else if (p) {
+          L.selectPart(p.id);
+        }
+      }
+      return;
+    }
+
+    var td = L.getTrayDrag();
+    if (td) {
+      L.setTrayDrag(null);
+      if (td.ghost && td.ghost.parentNode) td.ghost.parentNode.removeChild(td.ghost);
+      if (td.moved) {
+        var r = els.board.getBoundingClientRect();
+        if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+          var item = L.invItemByKey(td.key);
+          if (item) {
+            var dims = L.DIMS[item.type], pt = L.clientToBoard(e.clientX, e.clientY);
+            L.addPart(item, pt.x - dims.w / 2, pt.y - dims.h * 0.45);
+          }
+        } else {
+          L.showNotice('Перетащи деталь на рабочий стол');
+        }
+        L.setSuppressTrayClick(true);
+        setTimeout(function () { L.setSuppressTrayClick(false); }, 0);
+      }
+      return;
+    }
+  });
+
+  window.addEventListener('pointercancel', function () {
+    clearDragState();
+    L.renderAll();
+  });
+
+  /* Клавиатурная активация (Enter/Space) и программный click без pointer-событий */
+  els.board.addEventListener('click', function (e) {
+    if (e.detail !== 0) return;
+    var target = e.target;
+    if (!target || !target.closest) return;
+    var del = target.closest('[data-del-part]');
+    if (del) { L.deletePart(del.getAttribute('data-del-part')); return; }
+    var term = target.closest('.terminal');
+    if (term) {
+      var pt = { part: term.getAttribute('data-part'), term: Number(term.getAttribute('data-term')) };
+      if (!S.pendingTerm) {
+        S.pendingTerm = pt; L.renderAll(); return;
+      }
+      if (S.pendingTerm.part === pt.part && Number(S.pendingTerm.term) === pt.term) {
+        S.pendingTerm = null; L.renderAll(); return;
+      }
+      var first = S.pendingTerm; S.pendingTerm = null;
+      if (!L.addWire(first, pt)) L.renderAll();
+      return;
+    }
+    var partEl = target.closest('.part');
+    if (partEl) {
+      e.preventDefault();
+      var p = L.getPart(partEl.getAttribute('data-part'));
+      if (!p) return;
+      if (p.type === 'switch') {
+        S.selectedPart = p.id; S.selectedWire = null; S.pendingTerm = null;
+        L.toggleSwitch(p.id);
+      } else {
+        L.selectPart(p.id);
+      }
+    }
+  });
+
+  /* ---------- Лоток деталей ---------- */
+  els.tray.addEventListener('click', function (e) {
+    if (L.getSuppressTrayClick()) return;
+    var btn = e.target && e.target.closest ? e.target.closest('.part-card') : null;
+    if (!btn || btn.disabled) return;
+    var item = L.invItemByKey(btn.getAttribute('data-key'));
+    if (item) L.addPart(item);
+  });
+  els.tray.addEventListener('pointerdown', function (e) {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    var btn = e.target && e.target.closest ? e.target.closest('.part-card') : null;
+    if (!btn || btn.disabled) return;
+    var item = L.invItemByKey(btn.getAttribute('data-key'));
+    if (!item) return;
+    L.setTrayDrag({ key: btn.getAttribute('data-key'), item: item, sx: e.clientX, sy: e.clientY, moved: false, ghost: null });
+  });
+
+  /* ---------- Кнопки и навигация ---------- */
+  els.levelNav.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-level]') : null;
+    if (b) L.loadLevel(Number(b.getAttribute('data-level')));
+  });
+  els.checkBtn.addEventListener('click', function () { L.finishLevelCheck(); });
+  els.hintBtn.addEventListener('click', function () { L.toggleHint(); });
+  els.resetBtn.addEventListener('click', function () { L.resetLevel(); });
+  els.deleteSelected.addEventListener('click', function () {
+    if (S.selectedPart) L.deletePart(S.selectedPart);
+    else if (S.selectedWire) L.deleteWire(S.selectedWire);
+  });
+  els.nextBtn.addEventListener('click', function () {
+    var next = Math.min(S.level + 1, L.LEVELS.length - 1);
+    L.closeWin(false);
+    L.loadLevel(next);
+  });
+  els.stayBtn.addEventListener('click', function () {
+    L.closeWin(true);
+    try { els.checkBtn.focus({ preventScroll: true }); } catch (err) { els.checkBtn.focus(); }
+  });
+
+  function openHelp() {
+    helpOpen = true;
+    els.helpModal.classList.add('open');
+    els.helpModal.setAttribute('aria-hidden', 'false');
+    setTimeout(function () { try { els.helpCloseX.focus({ preventScroll: true }); } catch (err) { els.helpCloseX.focus(); } }, 40);
+  }
+  function closeHelp() {
+    helpOpen = false;
+    els.helpModal.classList.remove('open');
+    els.helpModal.setAttribute('aria-hidden', 'true');
+    try { els.helpBtn.focus({ preventScroll: true }); } catch (err) { els.helpBtn.focus(); }
+  }
+  els.helpBtn.addEventListener('click', openHelp);
+  els.helpClose.addEventListener('click', closeHelp);
+  els.helpCloseX.addEventListener('click', closeHelp);
+  els.helpModal.addEventListener('pointerdown', function (e) { if (e.target === els.helpModal) closeHelp(); });
+
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      if (helpOpen) { closeHelp(); return; }
+      if (S.winOpen) { L.closeWin(true); return; }
+      if (S.pendingTerm || S.selectedPart || S.selectedWire) { L.clearSelection(true); return; }
+    }
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      var tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea') return;
+      if (S.selectedPart) { e.preventDefault(); L.deletePart(S.selectedPart); return; }
+      if (S.selectedWire) { e.preventDefault(); L.deleteWire(S.selectedWire); return; }
+    }
+  });
+
+  /* ---------- Пересчёт геометрии при изменении размера ---------- */
+  var resizeQueued = false;
+  function onResize() {
+    if (resizeQueued) return;
+    resizeQueued = true;
+    requestAnimationFrame(function () {
+      resizeQueued = false;
+      if (L.getPartDrag() || L.getTermGesture()) return;
+      var changed = false;
+      S.parts.forEach(function (p) {
+        var ox = p.x, oy = p.y;
+        L.clampPart(p);
+        if (p.x !== ox || p.y !== oy) changed = true;
+      });
+      if (changed) L.renderAll();
+      else L.renderWiresOnly();
+    });
+  }
+  window.addEventListener('resize', onResize);
+  if (window.ResizeObserver) {
+    var ro = new ResizeObserver(onResize);
+    ro.observe(els.board);
+  }
+
+  /* ---------- Старт ---------- */
+  L.loadLevel(0);
+})();
+</script>
+</body>
+</html>
