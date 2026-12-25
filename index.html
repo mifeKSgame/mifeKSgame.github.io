@@ -2815,6 +2815,46 @@ a.log-action:hover {
     display: none;
   }
 }
+
+        /* ===== Кнопка «VR-игры» ===== */
+        .header-vr {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          padding: 9px 15px;
+          border: 1px solid #5b9bff;
+          border-radius: 11px;
+          background: linear-gradient(180deg, #2a6df4, #1b48c9);
+          color: #fff;
+          font-size: 14px;
+          font-weight: 700;
+          line-height: 1;
+          white-space: nowrap;
+          box-shadow: 3px 3px 0 #0b1f66;
+          transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+        }
+        .header-vr:hover {
+          box-shadow: 5px 5px 0 #0b1f66;
+          transform: translate(-2px, -2px);
+          filter: brightness(1.08);
+        }
+        .btn-vr {
+          border: 1px solid #5b9bff;
+          background: linear-gradient(180deg, #2a6df4, #1b48c9);
+          color: #fff;
+          box-shadow: 4px 4px 0 #0b1f66;
+        }
+        .btn-vr:hover {
+          box-shadow: 6px 6px 0 #0b1f66;
+        }
+        @media (max-width: 680px) {
+          .header-vr { padding: 8px 11px; font-size: 13px; box-shadow: 2px 2px 0 #0b1f66; }
+          .btn-vr { width: 100%; }
+        }
+        @media (max-width: 380px) {
+          .header-actions .header-vr { display: none; }
+        }
+      
 </style>
   </head>
   <body>
@@ -2832,10 +2872,12 @@ a.log-action:hover {
           <a href="#apps">Приложения</a>
           <a href="#arcade">Аркада</a>
           <a href="#projects">Проекты</a>
+          <a href="games/">VR-игры</a>
           <a href="https://mifeksgame.github.io/forum/">Форум</a>
         </nav>
 
         <div class="header-actions">
+          <a class="header-vr" href="games/">VR-игры</a>
           <a class="header-forum" href="https://mifeksgame.github.io/forum/">Форум</a>
           <a class="header-play" href="offroad-3d.apk" download="offroad-3d.apk">Скачать APK <span aria-hidden="true">↓</span></a>
           <a class="icon-link" href="https://github.com/mifeKSgame" target="_blank" rel="noopener noreferrer" aria-label="Профиль mifeKSgame на GitHub" title="GitHub">
@@ -2874,6 +2916,7 @@ a.log-action:hover {
             </a>
             <a class="btn btn-ghost" href="#games">Все игры <span aria-hidden="true">↓</span></a>
             <a class="btn btn-forum" href="https://mifeksgame.github.io/forum/">Форум <span aria-hidden="true">↗</span></a>
+            <a class="btn btn-vr" href="games/">VR-игры <span aria-hidden="true">→</span></a>
           </div>
 
           <dl class="hero-facts" aria-label="Коротко о каталоге">
