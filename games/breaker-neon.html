@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Арканоид Неон</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #040a1c; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; -webkit-user-select: none; user-select: none; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .hud { position: fixed; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
+  .chip { padding: 8px 14px; border-radius: 14px; color: #eaf2ff; font-weight: 700; font-size: 15px; background: rgba(6,13,32,.74); border: 1px solid rgba(236,72,153,.35); }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="hud"><div class="chip" id="h1">Очки: 0</div><div class="chip" id="h2">Уровень 1 · ❤❤❤</div></div>
+<script>
+(() => {
+  'use strict';
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  let W = 0, H = 0, DPR = 1;
+  function resize() { DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = Math.floor(W * DPR); cv.height = Math.floor(H * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); layout(); }
+  const COLS = 8, ROWS = 5, ROW_COLORS = ['#ec4899', '#a855f7', '#6366f1', '#3b82f6', '#22d3ee'];
+  let bricks = [], paddle, ball, lives, score, level, state, msg, msgT, speed, keys = { l: 0, r: 0 }, best = 0;
+  try { best = parseInt(localStorage.getItem('breaker-neon-best') || '0', 10) || 0; } catch (e) {}
+
+  function layout() {
+    if (!paddle) { paddle = { w: 110, h: 14, x: W / 2, y: H - 46 }; ball = { x: W / 2, y: H - 70, vx: 0, vy: 0, r: 8, launched: false }; }
+    paddle.y = H - 46;
+    const bw = Math.max(34, (W - 40 - (COLS - 1) * 6) / COLS), bh = 26, top = Math.max(84, H * 0.14);
+    bricks.forEach((b, i) => { const col = i % COLS, row = Math.floor(i / COLS); b.w = bw; b.h = bh; b.x = 20 + col * (bw + 6); b.y = top + row * (bh + 8); });
+    paddle.x = Math.max(paddle.w / 2, Math.min(W - paddle.w / 2, paddle.x));
+  }
+  function buildLevel() {
+    bricks = [];
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) bricks.push({ alive: true, color: ROW_COLORS[r % ROW_COLORS.length], w: 10, h: 10, x: 0, y: 0 });
+    layout();
+  }
+  function resetBall() {
+    ball.launched = false; ball.x = paddle.x; ball.y = paddle.y - ball.r - 4; ball.vx = 0; ball.vy = 0;
+  }
+  function start() {
+    score = 0; lives = 3; level = 1; state = 'play'; msg = ''; msgT = 0;
+    paddle.x = W / 2;
+    buildLevel(); resetBall(); hud();
+  }
+  function hud() {
+    document.getElementById('h1').textContent = 'Очки: ' + score + ' · рекорд ' + Math.max(best, score);
+    document.getElementById('h2').textContent = 'Уровень ' + level + ' · ' + '❤'.repeat(Math.max(0, lives));
+  }
+  function say(t, sec = 1.4) { msg = t; msgT = sec; }
+  function launch() {
+    if (state === 'over') { start(); return; }
+    if (!ball.launched) {
+      ball.launched = true;
+      speed = 350 + (level - 1) * 30;
+      const a = (Math.random() - 0.5) * 0.7;
+      ball.vx = Math.sin(a) * speed; ball.vy = -Math.cos(a) * speed;
+    }
+  }
+  addEventListener('keydown', e => {
+    const k = e.key;
+    if (k === 'ArrowLeft' || k === 'a' || k === 'A' || k === 'ф' || k === 'Ф') { keys.l = 1; e.preventDefault(); }
+    if (k === 'ArrowRight' || k === 'd' || k === 'D' || k === 'в' || k === 'В') { keys.r = 1; e.preventDefault(); }
+    if (k === ' ' || k === 'Enter' || k === 'ArrowUp') { launch(); e.preventDefault(); }
+  });
+  addEventListener('keyup', e => {
+    const k = e.key;
+    if (k === 'ArrowLeft' || k === 'a' || k === 'A' || k === 'ф' || k === 'Ф') keys.l = 0;
+    if (k === 'ArrowRight' || k === 'd' || k === 'D' || k === 'в' || k === 'В') keys.r = 0;
+  });
+  cv.addEventListener('pointermove', e => { if (state === 'over') return; paddle.x = Math.max(paddle.w / 2, Math.min(W - paddle.w / 2, e.clientX)); if (!ball.launched) resetBall(); });
+  cv.addEventListener('pointerdown', e => { paddle.x = Math.max(paddle.w / 2, Math.min(W - paddle.w / 2, e.clientX)); if (!ball.launched) resetBall(); launch(); });
+
+  function update(dt) {
+    if (msgT > 0) msgT -= dt;
+    if (state !== 'play') return;
+    const dir = (keys.l ? -1 : 0) + (keys.r ? 1 : 0);
+    paddle.x += dir * 560 * dt;
+    paddle.x = Math.max(paddle.w / 2, Math.min(W - paddle.w / 2, paddle.x));
+    if (!ball.launched) { ball.x = paddle.x; ball.y = paddle.y - ball.r - 4; return; }
+    const steps = Math.max(1, Math.ceil(Math.hypot(ball.vx, ball.vy) * dt / (ball.r * 0.8)));
+    const sdt = dt / steps;
+    for (let s = 0; s < steps; s++) {
+      ball.x += ball.vx * sdt; ball.y += ball.vy * sdt;
+      // стены
+      if (ball.x < ball.r) { ball.x = ball.r; ball.vx = Math.abs(ball.vx); }
+      if (ball.x > W - ball.r) { ball.x = W - ball.r; ball.vx = -Math.abs(ball.vx); }
+      if (ball.y < ball.r + 52) { ball.y = ball.r + 52; ball.vy = Math.abs(ball.vy); }
+      // ракетка
+      if (ball.vy > 0 && ball.y + ball.r >= paddle.y && ball.y - ball.r <= paddle.y + paddle.h && Math.abs(ball.x - paddle.x) < paddle.w / 2 + ball.r) {
+        ball.y = paddle.y - ball.r;
+        const rel = Math.max(-1, Math.min(1, (ball.x - paddle.x) / (paddle.w / 2)));
+        const ang = rel * 1.0;
+        const sp = Math.hypot(ball.vx, ball.vy);
+        ball.vx = Math.sin(ang) * sp; ball.vy = -Math.cos(ang) * sp;
+      }
+      // блоки
+      for (const b of bricks) {
+        if (!b.alive) continue;
+        const nx = Math.max(b.x, Math.min(ball.x, b.x + b.w));
+        const ny = Math.max(b.y, Math.min(ball.y, b.y + b.h));
+        const dx = ball.x - nx, dy = ball.y - ny;
+        if (dx * dx + dy * dy <= ball.r * ball.r) {
+          const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+          const ox = b.w / 2 + ball.r - Math.abs(ball.x - cx);
+          const oy = b.h / 2 + ball.r - Math.abs(ball.y - cy);
+          if (ox < oy) ball.vx = -ball.vx; else ball.vy = -ball.vy;
+          b.alive = false; score += 10;
+          break;
+        }
+      }
+      // промах
+      if (ball.y - ball.r > H + 10) {
+        lives--; hud();
+        if (lives <= 0) {
+          state = 'over';
+          if (score > best) { best = score; try { localStorage.setItem('breaker-neon-best', String(best)); } catch (e) {} }
+          hud();
+        } else { resetBall(); say('Мяч потерян!', 1.2); }
+        return;
+      }
+      // уровень пройден
+      if (!bricks.some(b => b.alive)) {
+        level++; hud(); buildLevel(); resetBall(); say('Уровень ' + level + '!', 1.6);
+        return;
+      }
+    }
+  }
+  function rr(x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  function draw() {
+    const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#040a1c'); bg.addColorStop(1, '#0a1636');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    // блоки
+    for (const b of bricks) {
+      if (!b.alive) continue;
+      ctx.save(); ctx.shadowColor = b.color; ctx.shadowBlur = 16; ctx.fillStyle = b.color; rr(b.x, b.y, b.w, b.h, 8); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = 'rgba(255,255,255,.25)'; rr(b.x + 4, b.y + 3, b.w - 8, 5, 3); ctx.fill();
+    }
+    // ракетка
+    ctx.save(); ctx.shadowColor = '#22d3ee'; ctx.shadowBlur = 20;
+    const pg = ctx.createLinearGradient(0, paddle.y, 0, paddle.y + paddle.h); pg.addColorStop(0, '#67e8f9'); pg.addColorStop(1, '#0891b2');
+    ctx.fillStyle = pg; rr(paddle.x - paddle.w / 2, paddle.y, paddle.w, paddle.h, 7); ctx.fill(); ctx.restore();
+    // мяч
+    if (state !== 'over') {
+      ctx.save(); ctx.shadowColor = '#fff'; ctx.shadowBlur = 22; ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, 7); ctx.fill(); ctx.restore();
+    }
+    ctx.textAlign = 'center';
+    if (!ball.launched && state === 'play') {
+      ctx.fillStyle = '#cbd5e1'; ctx.font = 'bold 18px -apple-system, "Segoe UI", Arial, sans-serif';
+      ctx.fillText('Нажмите на экран / пробел — запустить мяч. Ракетка: мышь или ← →', W / 2, paddle.y - 34);
+    }
+    if (msgT > 0 && msg) {
+      ctx.fillStyle = '#fbcfe8'; ctx.font = 'bold 30px -apple-system, "Segoe UI", Arial, sans-serif';
+      ctx.fillText(msg, W / 2, H * 0.42);
+    }
+    if (state === 'over') {
+      ctx.fillStyle = 'rgba(3,8,22,.72)'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#eaf2ff'; ctx.font = 'bold 40px -apple-system, "Segoe UI", Arial, sans-serif';
+      ctx.fillText('🧱 Игра окончена', W / 2, H / 2 - 14);
+      ctx.fillStyle = '#93c5fd'; ctx.font = 'bold 22px -apple-system, "Segoe UI", Arial, sans-serif';
+      ctx.fillText('Очки: ' + score + ' · уровень: ' + level + ' · рекорд: ' + best, W / 2, H / 2 + 24);
+      ctx.fillStyle = '#cbd5e1'; ctx.font = 'bold 17px -apple-system, "Segoe UI", Arial, sans-serif';
+      ctx.fillText('Нажмите или пробел — играть заново', W / 2, H / 2 + 60);
+    }
+  }
+  let last = performance.now();
+  function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; update(dt); draw(); requestAnimationFrame(loop); }
+  resize(); start();
+  requestAnimationFrame(loop);
+  window.__breaker = { get state() { return { score, lives, level, state, ball: { ...ball }, paddle: { ...paddle } }; }, launch, update, start };
+})();
+</script>
+</body>
+</html>

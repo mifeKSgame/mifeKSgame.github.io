@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Дрэг-рейсинг</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #040a1c; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; -webkit-user-select: none; user-select: none; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<script>
+(() => {
+  'use strict';
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  let W = 0, H = 0, DPR = 1;
+  function resize() {
+    DPR = Math.min(devicePixelRatio || 1, 2);
+    W = innerWidth; H = innerHeight;
+    cv.width = Math.floor(W * DPR); cv.height = Math.floor(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  resize(); addEventListener('resize', resize);
+
+  const DIST = 402;
+  const GEAR_BASE = [0, 46, 88, 128, 168, 205, 245];
+  const RPM_RATE = [0, 2500, 2750, 3000, 3250, 3500];
+  const SHIFT_LOW = 5700, SHIFT_GOOD = 7700, RPM_MAX = 8700, RPM_START = 3800;
+
+  let state = 'ready'; // ready | countdown | race | finish
+  let gear = 1, rpm = 0, speed = 0, dist = 0, time = 0, launchDelay = 0;
+  let countdownT = 0, greenT = 0, launched = false, lightsOn = 0;
+  let rivalTime = 0, lastMsg = '', msgT = 0, flashT = 0, flashCol = '#fff', perfectT = 0;
+  let best = 0;
+  try { best = parseFloat(localStorage.getItem('drag-best') || '0') || 0; } catch (e) {}
+
+  function reset() {
+    state = 'ready'; gear = 1; rpm = 0; speed = 0; dist = 0; time = 0; launchDelay = 0;
+    countdownT = 0; greenT = 0; launched = false; lightsOn = 0;
+    msg('Нажмите ПРОБЕЛ или коснитесь экрана, чтобы начать', 3);
+  }
+  function msg(t, sec = 1.2, col = '#bfdbfe') { lastMsg = t; msgT = sec; flashCol = col; }
+  function startCountdown() {
+    state = 'countdown'; countdownT = 0; lightsOn = 0; launched = false; dist = 0; time = 0; gear = 1; rpm = 0; speed = 0;
+    rivalTime = 12.4 + Math.random() * 1.5;
+    msg('Приготовиться…', 1.5);
+  }
+  function action() {
+    if (state === 'ready') { startCountdown(); return; }
+    if (state === 'finish') { startCountdown(); return; }
+    if (state === 'countdown') {
+      if (countdownT < 2.1) { msg('Фальстарт!', 1.3, '#fca5a5'); startCountdown(); }
+      else { launched = true; state = 'race'; time = 0; launchDelay = countdownT - 2.1; gear = 1; rpm = 4200; speed = 0; msg('ПОЕХАЛИ!', 0.8, '#86efac'); }
+      return;
+    }
+    if (state === 'race') {
+      // переключение передачи
+      if (rpm >= SHIFT_LOW) {
+        if (gear >= 5) return;
+        const inZone = rpm >= SHIFT_LOW && rpm <= SHIFT_GOOD;
+        if (inZone) { perfectT = 0.5; msg('ОТЛИЧНО!', 0.7, '#86efac'); flashT = 0.25; }
+        else { msg(rpm > SHIFT_GOOD ? 'ПЕРЕКРУТ!' : 'РАНО!', 0.7, '#fca5a5'); speed *= 0.9; }
+        gear++; rpm = 4100;
+      } else {
+        msg('Рано! Набери обороты', 0.6, '#fca5a5');
+      }
+    }
+  }
+  addEventListener('keydown', e => {
+    if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowUp' || e.code === 'Space') { e.preventDefault(); action(); }
+  });
+  cv.addEventListener('pointerdown', e => { e.preventDefault(); action(); });
+
+  function update(dt) {
+    if (msgT > 0) msgT -= dt;
+    if (flashT > 0) flashT -= dt;
+    if (perfectT > 0) perfectT -= dt;
+    if (state === 'countdown') {
+      countdownT += dt;
+      lightsOn = Math.min(3, Math.floor(countdownT / 0.7));
+      if (countdownT >= 2.1) {
+        // зелёный горит, ждём нажатия; если игрок бездействует 2 с — автозапуск
+        if (countdownT > 4.3) { launched = true; state = 'race'; time = 0; launchDelay = countdownT - 2.1; gear = 1; rpm = 4200; speed = 0; }
+      }
+    } else if (state === 'race') {
+      time += dt;
+      const rate = RPM_RATE[gear];
+      rpm += rate * dt;
+      if (rpm >= RPM_MAX) { rpm = RPM_MAX; }
+      let base = GEAR_BASE[gear];
+      if (!launched) base = 0;
+      speed = base * Math.min(1, rpm / RPM_MAX) * (gear === 1 && rpm < 4300 ? 0.6 : 1);
+      if (rpm >= RPM_MAX) speed *= 0.985;
+      dist += speed / 3.6 * dt;
+      if (dist >= DIST) {
+        dist = DIST; state = 'finish';
+        flashT = 0.4;
+        const total = time;
+        if (!best || total < best) { best = total; try { localStorage.setItem('drag-best', best.toFixed(2)); } catch (e) {} }
+        msg(total < rivalTime ? 'ФИНИШ! Победа! ' + total.toFixed(2) + ' с' : 'ФИНИШ! ' + total.toFixed(2) + ' с — соперник быстрее (' + rivalTime.toFixed(2) + ')', 5, total < rivalTime ? '#86efac' : '#fca5a5');
+      }
+    }
+  }
+
+  function draw() {
+    const w = W, h = H;
+    // фон
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#040a1c'); sky.addColorStop(0.55, '#0a1c45'); sky.addColorStop(1, '#0e1a33');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+    // звёзды
+    ctx.fillStyle = 'rgba(191,219,254,0.7)';
+    for (let i = 0; i < 40; i++) {
+      const sx = (i * 137.5) % w, sy = (i * 61.3) % (h * 0.4);
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+
+    // трасса снизу
+    const roadY = h * 0.6;
+    ctx.fillStyle = '#101a2e'; ctx.fillRect(0, roadY, w, h - roadY);
+    // перспектива: сходящиеся полосы
+    const scroll = state === 'race' ? (dist * 6) % 120 : 0;
+    ctx.strokeStyle = 'rgba(219,234,254,0.55)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(w / 2, roadY + 8); ctx.lineTo(w / 2, h); ctx.stroke(); // разделитель полос
+    ctx.strokeStyle = 'rgba(96,165,250,0.8)'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(w * 0.05, roadY); ctx.lineTo(-w * 0.2, h); ctx.moveTo(w * 0.95, roadY); ctx.lineTo(w * 1.2, h); ctx.stroke();
+    // полосы-тики, уезжающие вниз
+    ctx.fillStyle = 'rgba(219,234,254,0.5)';
+    for (let i = 0; i < 8; i++) {
+      const t = ((i * 120 + scroll) % 480) / 480; // 0..1
+      const y = roadY + (h - roadY) * (t * t);
+      const spread = 0.02 + 0.42 * t * t;
+      const hh = 2 + 10 * t * t;
+      for (const off of [0.18, 0.82]) {
+        const x = w / 2 + (off - 0.5) * spread * w;
+        ctx.fillRect(x - 2, y, 4, hh);
+      }
+    }
+    // машины: игрок слева, соперник справа
+    const bob = state === 'race' ? Math.sin(performance.now() / 45) * 1.2 : 0;
+    drawCar(w * 0.27, h * 0.86 + bob, '#3b82f6', '#93c5fd');
+    const rivalZ = state === 'race' ? Math.min(1, (time / rivalTime)) : (state === 'finish' ? 1 : 0);
+    drawCar(w * 0.73, h * 0.86 - rivalZ * 30, '#ef4444', '#fca5a5');
+
+    // светофор
+    const lx = w / 2, ly = h * 0.16;
+    ctx.fillStyle = 'rgba(6,13,32,0.8)'; ctx.strokeStyle = 'rgba(120,170,255,0.35)'; ctx.lineWidth = 2;
+    roundRect(lx - 110, ly - 26, 220, 62, 20); ctx.fill(); ctx.stroke();
+    for (let i = 0; i < 3; i++) {
+      const cx = lx - 62 + i * 62;
+      let col = '#1e293b';
+      if (state === 'countdown') col = i < lightsOn ? '#ef4444' : '#3f1d1d';
+      else if (state === 'race') col = '#22c55e';
+      else if (state === 'finish') col = '#22c55e';
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx, ly + 5, 17, 0, 7); ctx.fill();
+      if ((state === 'race' || state === 'finish') || (state === 'countdown' && i < lightsOn)) {
+        const g = ctx.createRadialGradient(cx, ly + 5, 2, cx, ly + 5, 30);
+        g.addColorStop(0, col + 'aa'); g.addColorStop(1, 'transparent'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, ly + 5, 30, 0, 7); ctx.fill();
+      }
+    }
+
+    // тахометр
+    const R = Math.min(w, h) * 0.2, cxT = w / 2, cyT = h * 0.36, a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
+    const ang = rpm / RPM_MAX;
+    ctx.lineWidth = Math.max(10, R * 0.14); ctx.lineCap = 'butt';
+    ctx.strokeStyle = 'rgba(148,163,184,0.25)'; ctx.beginPath(); ctx.arc(cxT, cyT, R, a0, a1); ctx.stroke();
+    // зелёная зона
+    ctx.strokeStyle = '#22c55e'; ctx.beginPath(); ctx.arc(cxT, cyT, R, a0 + (a1 - a0) * (SHIFT_LOW / RPM_MAX), a0 + (a1 - a0) * (SHIFT_GOOD / RPM_MAX)); ctx.stroke();
+    // красная зона
+    ctx.strokeStyle = '#ef4444'; ctx.beginPath(); ctx.arc(cxT, cyT, R, a0 + (a1 - a0) * (SHIFT_GOOD / RPM_MAX), a1); ctx.stroke();
+    // стрелка
+    const na = a0 + (a1 - a0) * ang;
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(3, R * 0.045);
+    ctx.beginPath(); ctx.moveTo(cxT + Math.cos(na) * R * 0.3, cyT + Math.sin(na) * R * 0.3); ctx.lineTo(cxT + Math.cos(na) * R * 0.94, cyT + Math.sin(na) * R * 0.94); ctx.stroke();
+    ctx.fillStyle = '#93c5fd'; ctx.beginPath(); ctx.arc(cxT, cyT, R * 0.1, 0, 7); ctx.fill();
+    ctx.textAlign = 'center'; ctx.fillStyle = '#eaf2ff';
+    ctx.font = 'bold ' + Math.round(R * 0.32) + 'px -apple-system, "Segoe UI", Arial, sans-serif';
+    ctx.fillText(Math.round(rpm / 100) / 10 + 'k', cxT, cyT + R * 0.62);
+    ctx.font = 'bold ' + Math.round(R * 0.18) + 'px -apple-system, "Segoe UI", Arial, sans-serif';
+    ctx.fillStyle = '#93c5fd'; ctx.fillText('об/мин', cxT, cyT + R * 0.85);
+
+    // скорость и передача
+    ctx.textAlign = 'left'; ctx.fillStyle = '#93c5fd'; ctx.font = 'bold 15px -apple-system, "Segoe UI", Arial, sans-serif';
+    ctx.fillText('ПЕРЕДАЧА', 22, h * 0.14);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 44px -apple-system, "Segoe UI", Arial, sans-serif';
+    ctx.fillText(state === 'race' || state === 'finish' ? gear + '' : 'N', 22, h * 0.14 + 46);
+    ctx.fillStyle = '#93c5fd'; ctx.font = 'bold 15px -apple-system, "Segoe UI", Arial, sans-serif';
+    ctx.fillText('СКОРОСТЬ', 22, h * 0.14 + 86);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 34px -apple-system, "Segoe UI", Arial, sans-serif';
+    ctx.fillText(Math.round(speed) + ' км/ч', 22, h * 0.14 + 126);
+
+    // таймер / лучшее
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#93c5fd'; ctx.font = 'bold 15px -apple-system, "Segoe UI", Arial, sans-serif';
+    ctx.fillText('ВРЕМЯ', w - 22, h * 0.14);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 40px -apple-system, "Segoe UI", Arial, sans-serif';
+    ctx.fillText((state === 'race' || state === 'finish' ? time : 0).toFixed(2) + ' с', w - 22, h * 0.14 + 44);
+    ctx.fillStyle = '#93c5fd'; ctx.font = 'bold 15px -apple-system, "Segoe UI", Arial, sans-serif';
+    ctx.fillText('РЕКОРД', w - 22, h * 0.14 + 82);
+    ctx.fillStyle = '#eaf2ff'; ctx.font = 'bold 24px -apple-system, "Segoe UI", Arial, sans-serif';
+    ctx.fillText(best ? best.toFixed(2) + ' с' : '—', w - 22, h * 0.14 + 114);
+
+    // прогресс 402 м
+    const bx = w * 0.1, bw = w * 0.8, by = h - 26;
+    ctx.fillStyle = 'rgba(148,163,184,0.25)'; roundRect(bx, by, bw, 10, 5); ctx.fill();
+    const prog = Math.min(1, dist / DIST);
+    ctx.fillStyle = '#3b82f6'; roundRect(bx, by, Math.max(10, bw * prog), 10, 5); ctx.fill();
+    ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 13px -apple-system, "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(Math.round(dist) + ' / ' + DIST + ' м', w / 2, by - 8);
+
+    // сообщение
+    if (msgT > 0 && lastMsg) {
+      ctx.textAlign = 'center';
+      ctx.font = 'bold ' + Math.round(Math.min(w, h) * 0.045) + 'px -apple-system, "Segoe UI", Arial, sans-serif';
+      const tw = ctx.measureText(lastMsg).width;
+      ctx.fillStyle = 'rgba(6,13,32,0.82)'; roundRect(w / 2 - tw / 2 - 18, h * 0.53, tw + 36, 46, 16); ctx.fill();
+      ctx.fillStyle = flashCol; ctx.fillText(lastMsg, w / 2, h * 0.53 + 32);
+    }
+    if (perfectT > 0) {
+      ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(134,239,172,' + (perfectT / 0.5) + ')';
+      ctx.font = 'bold 24px -apple-system, "Segoe UI", Arial, sans-serif'; ctx.fillText('+', cxT, cyT - R * 0.25);
+    }
+    if (state === 'ready') {
+      ctx.textAlign = 'center'; ctx.fillStyle = '#eaf2ff';
+      ctx.font = 'bold ' + Math.round(Math.min(w, h) * 0.06) + 'px -apple-system, "Segoe UI", Arial, sans-serif';
+      ctx.fillText('ДРЭГ-РЕЙС · 402 м', w / 2, h * 0.53);
+      ctx.fillStyle = '#9fb3d1'; ctx.font = 'bold 16px -apple-system, "Segoe UI", Arial, sans-serif';
+      ctx.fillText('ПРОБЕЛ / касание — старт и переключение передач', w / 2, h * 0.53 + 34);
+    }
+  }
+  function drawCar(x, y, body, light) {
+    const w = Math.min(150, W * 0.16), h = w * 0.42;
+    ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(x, y + h * 0.46, w * 0.5, h * 0.16, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#0b1220'; roundRect(x - w * 0.42, y - h * 0.75, w * 0.84, h * 0.6, 10); ctx.fill();
+    ctx.fillStyle = body; roundRect(x - w / 2, y - h * 0.4, w, h * 0.56, 14); ctx.fill();
+    ctx.fillStyle = light; ctx.fillRect(x - w * 0.42, y - h * 0.04, w * 0.2, h * 0.09); ctx.fillRect(x + w * 0.22, y - h * 0.04, w * 0.2, h * 0.09); ctx.fill();
+    ctx.fillStyle = '#0b1220'; ctx.beginPath(); ctx.arc(x - w * 0.48, y + h * 0.12, h * 0.16, 0, 7); ctx.arc(x + w * 0.48, y + h * 0.12, h * 0.16, 0, 7); ctx.fill();
+  }
+  function roundRect(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath(); ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+  reset();
+  requestAnimationFrame(loop);
+  window.__drag = { action, startCountdown, get state() { return { state, gear, rpm, speed, dist, time, best }; } };
+})();
+</script>
+</body>
+</html>

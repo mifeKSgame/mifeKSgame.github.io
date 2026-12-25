@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сборка двигателя — VR</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1424; font-family: "Segoe UI", Arial, sans-serif; }
+  canvas { display: block; touch-action: none; }
+  #menu { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; background: radial-gradient(circle at 50% 30%, #182747 0%, #070b14 70%); z-index: 10; box-sizing: border-box; }
+  #menu.hidden { display: none; }
+  #menu .card { max-width: 560px; width: 100%; padding: 30px 32px; border-radius: 22px; background: rgba(13, 20, 36, 0.92); border: 1px solid #2b3b5a; color: #e6eefc; box-shadow: 0 20px 60px rgba(0,0,0,0.5); text-align: center; }
+  #menu h1 { margin: 0 0 4px; font-size: 30px; color: #bfdbfe; }
+  #menu .sub { margin: 0 0 14px; color: #7c93b8; font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; }
+  #menu .desc { margin: 0 0 20px; font-size: 16px; line-height: 1.5; color: #c7d5ec; }
+  #menu .btns { display: flex; flex-direction: column; gap: 12px; }
+  #menu button { font-size: 19px; padding: 15px 20px; border-radius: 14px; border: 1px solid #3b4f75; background: #1c2942; color: #e6eefc; cursor: pointer; font-family: inherit; }
+  #menu button.primary { background: linear-gradient(180deg, #2a6df4, #1e54c7); border-color: #4f8bff; font-weight: 600; }
+  #menu button:disabled { opacity: 0.5; cursor: default; }
+  #menu button:active { transform: scale(0.98); }
+  #menu .hint { margin: 16px 0 0; font-size: 14px; color: #8aa0c4; min-height: 20px; }
+</style>
+</head>
+<body>
+<div id="menu">
+  <div class="card">
+    <h1>Сборка двигателя — VR</h1>
+    <p class="sub">Pico 4 · WebXR</p>
+    <p class="desc">Разберите двигатель по деталям и соберите его обратно. 4 уровня: одноцилиндровый, рядная двойка, рядная четвёрка и сборка на время.<br>В шлеме: наведите луч на деталь, нажмите курок на контроллере, потяните деталь и отпустите курок. Чтобы поставить деталь на место — поднесите её к двигателю и отпустите курок.</p>
+    <div class="btns">
+      <button id="enterVR" class="primary">Войти в VR</button>
+      <button id="pcMode">Режим ПК (мышь)</button>
+    </div>
+    <p id="menuHint" class="hint">Проверяю поддержку WebXR…</p>
+  </div>
+</div>
+<script type="importmap">
+{ "imports": { "three": "./three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+// ======================= Константы =======================
+const TABLE_TOP = 0.744;
+const ENGINE_POS = new THREE.Vector3(0, 1.0, -0.45);
+const FONT = '"Segoe UI", Arial, sans-serif';
+// Геометрия текущего уровня (заполняется в setupLevel)
+let CYL_X = [];
+let DIMS = { n: 4, L: 0.42, halfLen: 0.21, cylX: [] };
+
+// ======================= Рендер, сцена, камера =======================
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d1424);
+scene.fog = new THREE.Fog(0x0d1424, 3.5, 10);
+
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.02, 40);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local-floor');
+document.body.appendChild(renderer.domElement);
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ======================= Окружение и свет =======================
+function buildEnvironment() {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const es = new THREE.Scene();
+  const add = (color, pos, rot) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+    m.position.set(pos[0], pos[1], pos[2]);
+    m.rotation.set(rot[0], rot[1], rot[2]);
+    es.add(m);
+  };
+  add(0xeaf2ff, [0, 4, 0], [Math.PI / 2, 0, 0]);
+  add(0x0c1220, [0, -4, 0], [-Math.PI / 2, 0, 0]);
+  add(0x9fc2ff, [0, 0.5, 4], [0, Math.PI, 0]);
+  add(0x33425e, [0, 0.5, -4], [0, 0, 0]);
+  add(0x5c7199, [-4, 0.5, 0], [0, Math.PI / 2, 0]);
+  add(0x5c7199, [4, 0.5, 0], [0, -Math.PI / 2, 0]);
+  const tex = pmrem.fromScene(es, 0.04).texture;
+  pmrem.dispose();
+  return tex;
+}
+scene.environment = buildEnvironment();
+
+scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x1a1f2a, 0.8));
+const dirLight = new THREE.DirectionalLight(0xffffff, 1.9);
+dirLight.position.set(1.2, 2.6, 1.2);
+scene.add(dirLight);
+const dirLight2 = new THREE.DirectionalLight(0x88aaff, 0.7);
+dirLight2.position.set(-1.5, 1.6, -1.2);
+scene.add(dirLight2);
+const pointLight = new THREE.PointLight(0xffe2b8, 2.5, 5, 2);
+pointLight.position.set(0, 1.7, -0.15);
+scene.add(pointLight);
+
+// ======================= Комната и стол =======================
+function M(color, metalness = 0.4, roughness = 0.5) {
+  return new THREE.MeshStandardMaterial({ color, metalness, roughness });
+}
+function mesh(geo, mat, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  return m;
+}
+
+const floor = new THREE.Mesh(new THREE.CircleGeometry(6, 64), M(0x111827, 0, 1));
+floor.rotation.x = -Math.PI / 2;
+scene.add(floor);
+
+const rug = new THREE.Mesh(new THREE.CircleGeometry(1.7, 48), new THREE.MeshStandardMaterial({ color: 0x162033, roughness: 1 }));
+rug.rotation.x = -Math.PI / 2;
+rug.position.set(0, 0.002, -0.35);
+scene.add(rug);
+
+const tableWood = M(0x2c3444, 0.15, 0.85);
+scene.add(mesh(new THREE.BoxGeometry(1.7, 0.04, 1.05), tableWood, 0, 0.72, -0.35));
+scene.add(mesh(new THREE.BoxGeometry(1.64, 0.006, 0.99), M(0x1b2436, 0.05, 0.95), 0, 0.741, -0.35));
+for (const sx of [-0.78, 0.78]) {
+  for (const sz of [-0.80, 0.10]) {
+    scene.add(mesh(new THREE.BoxGeometry(0.06, 0.70, 0.06), M(0x232a36, 0.3, 0.7), sx, 0.35, sz));
+  }
+}
+
+// ======================= Двигатель: статичная часть =======================
+const engine = new THREE.Group();
+engine.position.copy(ENGINE_POS);
+scene.add(engine);
+
+function buildBlock(dims) {
+  const L = dims.L;
+  const g = new THREE.Group();
+  const blockMat = M(0x4d5663, 0.5, 0.45);
+  g.add(
+    mesh(new THREE.BoxGeometry(L, 0.22, 0.02), blockMat, 0, 0, 0.09),
+    mesh(new THREE.BoxGeometry(L, 0.22, 0.02), blockMat, 0, 0, -0.09),
+    mesh(new THREE.BoxGeometry(0.02, 0.22, 0.16), blockMat, L / 2 - 0.01, 0, 0),
+    mesh(new THREE.BoxGeometry(0.02, 0.22, 0.16), blockMat, -(L / 2 - 0.01), 0, 0),
+    mesh(new THREE.BoxGeometry(L - 0.04, 0.02, 0.16), blockMat, 0, -0.10, 0)
+  );
+  const ribMat = M(0x5a6472, 0.5, 0.45);
+  for (const x of dims.cylX) {
+    g.add(mesh(new THREE.BoxGeometry(0.012, 0.16, 0.006), ribMat, x, 0, 0.102));
+  }
+  const standMat = M(0x222a36, 0.4, 0.6);
+  const sx = L / 2 + 0.018;
+  g.add(
+    mesh(new THREE.BoxGeometry(0.035, 0.148, 0.14), standMat, sx, -0.182, 0),
+    mesh(new THREE.BoxGeometry(0.035, 0.148, 0.14), standMat, -sx, -0.182, 0)
+  );
+  return g;
+}
+let blockGroup = null;
+
+// ======================= Двигатель: съёмные детали =======================
+const P = {};
+const partList = [];
+const partRoots = [];
+
+function buildHead() {
+  const g = new THREE.Group();
+  const L = DIMS.L;
+  const alu = M(0xc4cad2, 0.65, 0.32);
+  g.add(mesh(new THREE.BoxGeometry(L, 0.07, 0.20), alu));
+  g.add(mesh(new THREE.BoxGeometry(L + 0.008, 0.008, 0.208), M(0x9c2b2b, 0.1, 0.8), 0, -0.038, 0));
+  const boltMat = M(0x5f6873, 0.8, 0.3);
+  for (const x of CYL_X) {
+    g.add(mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.016, 8), boltMat, x, 0.040, 0.085));
+    g.add(mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.016, 8), boltMat, x, 0.040, -0.085));
+  }
+  return g;
+}
+
+function buildCover() {
+  const g = new THREE.Group();
+  const L = DIMS.L;
+  const red = M(0xb93a2f, 0.45, 0.38);
+  g.add(mesh(new THREE.BoxGeometry(L - 0.02, 0.06, 0.17), red));
+  const darkRed = M(0x8f2a22, 0.45, 0.42);
+  for (const z of [-0.045, 0.045]) {
+    g.add(mesh(new THREE.BoxGeometry(L - 0.07, 0.008, 0.018), darkRed, 0, 0.033, z));
+  }
+  g.add(mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.02, 18), M(0xf1c40f, 0.3, 0.45), -(L / 2 - 0.07), 0.044, -0.02));
+  return g;
+}
+
+const hitProxyMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+
+function buildPlug() {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.03, 12), M(0x9aa2ab, 0.8, 0.3), 0, -0.02, 0));
+  g.add(mesh(new THREE.CylinderGeometry(0.0115, 0.0115, 0.014, 6), M(0x6f7780, 0.8, 0.3), 0, 0.002, 0));
+  g.add(mesh(new THREE.CylinderGeometry(0.0065, 0.0085, 0.04, 12), M(0xf3f1ea, 0.05, 0.35), 0, 0.028, 0));
+  g.add(mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.01, 8), M(0xd4a017, 0.9, 0.25), 0, 0.052, 0));
+  // невидимая «зона захвата»: свеча тонкая, лучом в неё трудно попасть
+  g.add(mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.12, 10), hitProxyMat, 0, 0.01, 0));
+  return g;
+}
+
+function buildIntake() {
+  const g = new THREE.Group();
+  const plen = Math.max(0.08, DIMS.L - 0.04);
+  const alu = M(0x8fa8c0, 0.6, 0.35);
+  const plenum = mesh(new THREE.CylinderGeometry(0.022, 0.022, plen, 20), alu, 0, 0, 0.035);
+  plenum.rotation.z = Math.PI / 2;
+  g.add(plenum);
+  for (const x of CYL_X) {
+    const runner = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.085, 12), alu, x, 0, -0.0075);
+    runner.rotation.x = Math.PI / 2;
+    g.add(runner);
+  }
+  g.add(mesh(new THREE.BoxGeometry(plen + 0.02, 0.06, 0.115), hitProxyMat, 0, 0, 0.0025));
+  return g;
+}
+
+function buildExhaust() {
+  const g = new THREE.Group();
+  const plen = Math.max(0.08, DIMS.L - 0.04);
+  const iron = M(0x9b7d60, 0.5, 0.5);
+  const plenum = mesh(new THREE.CylinderGeometry(0.02, 0.02, plen, 20), iron, 0, 0, -0.035);
+  plenum.rotation.z = Math.PI / 2;
+  g.add(plenum);
+  for (const x of CYL_X) {
+    const runner = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.085, 12), iron, x, 0, 0.0075);
+    runner.rotation.x = Math.PI / 2;
+    g.add(runner);
+  }
+  g.add(mesh(new THREE.BoxGeometry(plen + 0.02, 0.05, 0.10), hitProxyMat, 0, 0, -0.005));
+  return g;
+}
+
+function buildPan() {
+  const g = new THREE.Group();
+  const L = DIMS.L;
+  const steel = M(0x3c434d, 0.65, 0.42);
+  g.add(mesh(new THREE.BoxGeometry(L, 0.012, 0.20), steel, 0, 0.036, 0));
+  g.add(mesh(new THREE.BoxGeometry(L - 0.06, 0.065, 0.15), steel, 0, -0.002, 0));
+  const drain = mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.02, 6), M(0xc9a227, 0.8, 0.3), Math.max(0, L / 2 - 0.11), -0.005, 0.078);
+  drain.rotation.x = Math.PI / 2;
+  g.add(drain);
+  return g;
+}
+
+function buildPiston() {
+  const g = new THREE.Group();
+  const silver = M(0xd9dde2, 0.7, 0.3);
+  g.add(mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.055, 24), silver, 0, 0.055, 0));
+  const ringMat = M(0x2b2f36, 0.4, 0.5);
+  for (const dy of [0.068, 0.076]) {
+    g.add(mesh(new THREE.CylinderGeometry(0.0262, 0.0262, 0.004, 24), ringMat, 0, dy, 0));
+  }
+  const rodMat = M(0x8f979f, 0.7, 0.35);
+  g.add(mesh(new THREE.BoxGeometry(0.012, 0.10, 0.016), rodMat, 0, -0.005, 0));
+  const bigEnd = mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.022, 16), rodMat, 0, -0.06, 0);
+  bigEnd.rotation.z = Math.PI / 2;
+  g.add(bigEnd);
+  g.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.07, 10), hitProxyMat, 0, 0.05, 0));
+  return g;
+}
+
+function buildCrank() {
+  const g = new THREE.Group();
+  const steel = M(0x7d858e, 0.75, 0.3);
+  const shaft = mesh(new THREE.CylinderGeometry(0.015, 0.015, DIMS.L - 0.04, 20), steel);
+  shaft.rotation.z = Math.PI / 2;
+  g.add(shaft);
+  for (const x of CYL_X) {
+    for (const sx of [-0.022, 0.022]) {
+      const web = mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.012, 24), steel, x + sx, 0, 0);
+      web.rotation.z = Math.PI / 2;
+      g.add(web);
+    }
+    const pin = mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.034, 14), steel, x, -0.015, 0);
+    pin.rotation.z = Math.PI / 2;
+    g.add(pin);
+  }
+  g.add(mesh(new THREE.BoxGeometry(DIMS.L - 0.04, 0.068, 0.07), hitProxyMat, 0, 0, 0));
+  return g;
+}
+
+function addPart(id, name, homeLocal, buildFn, uppers) {
+  const content = buildFn();
+  const root = new THREE.Group();
+  root.add(content);
+  root.userData.partId = id;
+  root.traverse(o => { o.userData.partId = id; });
+  const home = engine.localToWorld(homeLocal.clone());
+  root.position.copy(home);
+  scene.add(root);
+  const p = {
+    id, name, root, home,
+    homeQuat: new THREE.Quaternion(),
+    slot: new THREE.Vector3(),
+    state: 'installed',
+    uppers: uppers.slice(),
+    lowers: [],
+    anim: null,
+  };
+  P[id] = p;
+  partList.push(p);
+  partRoots.push(root);
+  return p;
+}
+
+function makePartDefs(n) {
+  const cylX = DIMS.cylX;
+  const defs = [];
+  defs.push({ id: 'cover', name: 'Крышка клапанов', home: [0, 0.21, 0], build: buildCover, uppers: [] });
+  const plugIds = [];
+  for (let i = 0; i < n; i++) {
+    const id = 'plug' + i;
+    plugIds.push(id);
+    defs.push({ id, name: 'Свеча зажигания ' + (i + 1), home: [cylX[i], 0.175, 0], build: buildPlug, uppers: ['cover'] });
+  }
+  defs.push({ id: 'head', name: 'Головка блока цилиндров', home: [0, 0.145, 0], build: buildHead, uppers: ['cover', ...plugIds, 'intake', 'exhaust'] });
+  defs.push({ id: 'intake', name: 'Впускной коллектор', home: [0, 0.15, 0.11], build: buildIntake, uppers: [] });
+  defs.push({ id: 'exhaust', name: 'Выпускной коллектор', home: [0, 0.175, -0.135], build: buildExhaust, uppers: [] });
+  const pistonIds = [];
+  for (let i = 0; i < n; i++) {
+    const id = 'piston' + i;
+    pistonIds.push(id);
+    defs.push({ id, name: 'Поршень с шатуном ' + (i + 1), home: [cylX[i], 0, 0], build: buildPiston, uppers: ['head'] });
+  }
+  defs.push({ id: 'crank', name: 'Коленчатый вал', home: [0, -0.045, 0], build: buildCrank, uppers: [...pistonIds, 'pan'] });
+  defs.push({ id: 'pan', name: 'Поддон картера', home: [0, -0.152, 0], build: buildPan, uppers: [] });
+  return defs;
+}
+let totalParts = 0;
+
+// ======================= Гнёзда на столе =======================
+const slotRingMat = new THREE.MeshBasicMaterial({ color: 0x35507a });
+const slotRings = [];
+const SLOT_LIFT = { head: 0.043, cover: 0.031, pan: 0.036, exhaust: 0.023, crank: 0.035, intake: 0.023, piston: 0.078, plug: 0.036 };
+const SLOT_RAD = { head: 0.055, cover: 0.050, pan: 0.050, exhaust: 0.050, crank: 0.048, intake: 0.050, piston: 0.042, plug: 0.020 };
+
+function layoutSlots() {
+  const kindOf = id => id.replace(/\d+$/, '');
+  const assign = (id, x, z) => {
+    const p = P[id];
+    if (!p) return;
+    const k = kindOf(id);
+    const lift = SLOT_LIFT[k] ?? 0.04;
+    const r = SLOT_RAD[k] ?? 0.04;
+    p.slot.set(x, TABLE_TOP + lift, z);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0035, 8, 36), slotRingMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(x, TABLE_TOP + 0.003, z);
+    scene.add(ring);
+    slotRings.push(ring);
+  };
+  // левая колонка — крупные узлы
+  const leftIds = ['head', 'cover', 'pan', 'exhaust', 'crank'].filter(id => P[id]);
+  const leftZ = [-0.76, -0.55, -0.34, -0.13, 0.08];
+  leftIds.forEach((id, i) => assign(id, -0.60, leftZ[i]));
+  // правая колонка — коллектор впускной и поршни
+  const pistonIds = partList.filter(p => p.id.startsWith('piston')).map(p => p.id);
+  const rightIds = ['intake', ...pistonIds].filter(id => P[id]);
+  const rightZ = [-0.76, -0.56, -0.37, -0.18, 0.01];
+  rightIds.forEach((id, i) => assign(id, 0.60, rightZ[i]));
+  // передний ряд — свечи зажигания
+  const plugIds = partList.filter(p => p.id.startsWith('plug')).map(p => p.id);
+  const startX = 0.575 - 0.035 * (plugIds.length - 1);
+  plugIds.forEach((id, i) => assign(id, startX + 0.07 * i, 0.135));
+}
+
+// ======================= Вспомогательная графика для UI =======================
+function roundRect(ctx, x, y, w, h, r) {
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+function wrapLines(ctx, text, maxWidth, maxLines) {
+  const words = text.split(/\s+/);
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    const t = cur ? cur + ' ' + w : w;
+    if (ctx.measureText(t).width <= maxWidth || !cur) cur = t;
+    else { lines.push(cur); cur = w; }
+  }
+  if (cur) lines.push(cur);
+  if (lines.length > maxLines) {
+    lines.length = maxLines;
+    let last = lines[maxLines - 1];
+    while (ctx.measureText(last + '…').width > maxWidth && last.length > 1) last = last.slice(0, -1);
+    lines[maxLines - 1] = last.trimEnd() + '…';
+  }
+  return lines;
+}
+
+// ======================= Подпись над наведённой деталью =======================
+const labelCanvas = document.createElement('canvas');
+labelCanvas.width = 512;
+labelCanvas.height = 128;
+const labelCtx = labelCanvas.getContext('2d');
+const labelTex = new THREE.CanvasTexture(labelCanvas);
+labelTex.colorSpace = THREE.SRGBColorSpace;
+const labelSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex, transparent: true, depthTest: false }));
+labelSprite.scale.set(0.42, 0.105, 1);
+labelSprite.renderOrder = 50;
+labelSprite.visible = false;
+scene.add(labelSprite);
+const labelBox = new THREE.Box3();
+const labelCenter = new THREE.Vector3();
+
+function positionLabel(p) {
+  labelBox.setFromObject(p.root);
+  labelBox.getCenter(labelCenter);
+  labelSprite.position.set(labelCenter.x, labelBox.max.y + 0.07, labelCenter.z);
+}
+function updateLabel(p) {
+  labelCtx.clearRect(0, 0, 512, 128);
+  labelCtx.fillStyle = 'rgba(9,15,29,0.88)';
+  roundRect(labelCtx, 4, 14, 504, 100, 30);
+  labelCtx.fill();
+  labelCtx.strokeStyle = 'rgba(110,160,255,0.6)';
+  labelCtx.lineWidth = 2;
+  roundRect(labelCtx, 4, 14, 504, 100, 30);
+  labelCtx.stroke();
+  labelCtx.fillStyle = '#eaf2ff';
+  labelCtx.textAlign = 'center';
+  labelCtx.textBaseline = 'middle';
+  let size = 44;
+  labelCtx.font = 'bold ' + size + 'px ' + FONT;
+  while (labelCtx.measureText(p.name).width > 466 && size > 18) {
+    size -= 2;
+    labelCtx.font = 'bold ' + size + 'px ' + FONT;
+  }
+  labelCtx.fillText(p.name, 256, 64);
+  labelTex.needsUpdate = true;
+  positionLabel(p);
+}
+
+// ======================= HUD-панель =======================
+const hudCanvas = document.createElement('canvas');
+hudCanvas.width = 1024;
+hudCanvas.height = 340;
+const hudTex = new THREE.CanvasTexture(hudCanvas);
+hudTex.colorSpace = THREE.SRGBColorSpace;
+const hudMesh = new THREE.Mesh(
+  new THREE.PlaneGeometry(1.04, 0.345),
+  new THREE.MeshBasicMaterial({ map: hudTex, transparent: true, depthWrite: false })
+);
+hudMesh.position.set(0, 1.62, -0.66);
+hudMesh.renderOrder = 10;
+scene.add(hudMesh);
+
+// ======================= Уровни =======================
+const LEVELS = [
+  { n: 1, title: 'Одноцилиндровый', hud: 'УРОВЕНЬ 1 · ОДНОЦИЛИНДРОВЫЙ' },
+  { n: 2, title: 'Рядная двойка', hud: 'УРОВЕНЬ 2 · РЯДНАЯ ДВОЙКА' },
+  { n: 4, title: 'Рядная четвёрка', hud: 'УРОВЕНЬ 3 · РЯДНАЯ ЧЕТВЁРКА' },
+  { n: 4, title: 'Сборка на время', hud: 'УРОВЕНЬ 4 · СБОРКА НА ВРЕМЯ', startAssemble: true },
+];
+let currentLevel = 0;
+
+// ======================= Кнопки на панели =======================
+const buttons = [];
+function makeButton(action, label, x, y, baseColor, opts = {}) {
+  const w = opts.w || 0.26;
+  const h = opts.h || 0.085;
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = Math.round(512 * h / w);
+  const ctx = c.getContext('2d');
+  const draw = (color, textColor, border) => {
+    const r = Math.round(c.height * 0.22);
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.fillStyle = color;
+    roundRect(ctx, 6, 6, c.width - 12, c.height - 12, r);
+    ctx.fill();
+    if (border) {
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 8;
+    } else {
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+      ctx.lineWidth = 3;
+    }
+    roundRect(ctx, 6, 6, c.width - 12, c.height - 12, r);
+    ctx.stroke();
+    ctx.fillStyle = textColor;
+    ctx.font = 'bold ' + Math.round(c.height * 0.40) + 'px ' + FONT;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, c.width / 2, c.height / 2 + 2);
+  };
+  draw(baseColor, '#ffffff', null);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  m.position.set(x, y, -0.6);
+  m.userData.action = action;
+  m.userData.redraw = (color, textColor, border) => {
+    draw(color, textColor, border);
+    tex.needsUpdate = true;
+  };
+  scene.add(m);
+  buttons.push(m);
+  return m;
+}
+const BTN_Y1 = 1.385; // ряд действий
+const BTN_Y2 = 1.285; // ряд уровней
+makeButton('disassemble', 'Разобрать', -0.32, BTN_Y1, '#2563eb');
+makeButton('assemble', 'Собрать', 0, BTN_Y1, '#16a34a');
+makeButton('reset', 'Сброс', 0.32, BTN_Y1, '#475569');
+
+const levelButtons = [];
+LEVELS.forEach((lv, i) => {
+  const x = (i - (LEVELS.length - 1) / 2) * 0.23;
+  const b = makeButton('level' + i, 'Ур. ' + (i + 1), x, BTN_Y2, '#334155', { w: 0.19, h: 0.06 });
+  levelButtons.push(b);
+});
+function refreshLevelButtons() {
+  levelButtons.forEach((b, i) => {
+    if (i === currentLevel) b.userData.redraw('#0ea5e9', '#ffffff', 'rgba(255,255,255,0.85)');
+    else b.userData.redraw('#334155', '#e2e8f0', null);
+  });
+}
+
+// ======================= Состояние игры и текст =======================
+const uiState = { mode: 'free', timerStart: 0, timerEnd: 0, message: '', messageUntil: 0 };
+let uiDirty = true;
+let hovered = null;
+let held = null;
+
+function markDirty() { uiDirty = true; }
+function say(text, sec = 3.5) {
+  uiState.message = text;
+  uiState.messageUntil = performance.now() + sec * 1000;
+  uiDirty = true;
+}
+function installedCount() {
+  let n = 0;
+  for (const p of partList) if (p.state === 'installed') n++;
+  return n;
+}
+function elapsedMs() {
+  if (!uiState.timerStart) return 0;
+  const end = uiState.timerEnd || performance.now();
+  return Math.max(0, end - uiState.timerStart);
+}
+function fmtTime(ms) {
+  const s = Math.floor(ms / 1000);
+  const m = Math.floor(s / 60);
+  const ss = s % 60;
+  return (m < 10 ? '0' : '') + m + ':' + (ss < 10 ? '0' : '') + ss;
+}
+
+function depsOkayForInstall(p) {
+  return p.uppers.every(id => P[id].state !== 'installed') && p.lowers.every(id => P[id].state === 'installed');
+}
+function canRemove(p) {
+  if (p.state !== 'installed') return false;
+  return p.uppers.every(id => P[id].state !== 'installed');
+}
+function canInstall(p) {
+  if (p.state !== 'tray') return false;
+  return depsOkayForInstall(p);
+}
+function joinShort(arr, max = 2) {
+  if (arr.length <= max) return arr.join(', ');
+  return arr.slice(0, max).join(', ') + ' и ещё ' + (arr.length - max);
+}
+function removeBlockedText(p) {
+  const up = p.uppers.filter(id => P[id].state === 'installed').map(id => P[id].name);
+  return 'Нельзя снять «' + p.name + '»: сначала снимите ' + joinShort(up);
+}
+function installBlockedText(p) {
+  const up = p.uppers.filter(id => P[id].state === 'installed').map(id => P[id].name);
+  if (up.length) return 'Сначала снимите: ' + joinShort(up);
+  const low = p.lowers.filter(id => P[id].state !== 'installed').map(id => P[id].name);
+  return 'Сначала установите: ' + joinShort(low);
+}
+
+function summarizeParts(list) {
+  const out = [];
+  const pistons = [], plugs = [];
+  for (const p of list) {
+    if (p.id.startsWith('piston')) pistons.push(p);
+    else if (p.id.startsWith('plug')) plugs.push(p);
+    else out.push(p.name);
+  }
+  if (plugs.length === 1) out.push(plugs[0].name);
+  else if (plugs.length > 1) out.push('Свечи зажигания (' + plugs.length + ' шт.)');
+  if (pistons.length === 1) out.push(pistons[0].name);
+  else if (pistons.length > 1) out.push('Поршни с шатунами (' + pistons.length + ' шт.)');
+  return out.join(', ');
+}
+
+function computeHint() {
+  if (uiState.mode === 'disassemble') {
+    if (installedCount() === 0) return 'Двигатель разобран! Нажмите «Собрать», чтобы собрать его обратно.';
+    const list = partList.filter(p => p.state === 'installed' && canRemove(p));
+    if (!list.length) return 'Нет доступных деталей';
+    return 'Снимите: ' + summarizeParts(list);
+  }
+  if (uiState.mode === 'assemble') {
+    if (installedCount() === totalParts) return 'Двигатель собран!';
+    const list = partList.filter(p => p.state === 'tray' && canInstall(p));
+    if (!list.length) return 'Нет доступных деталей';
+    return 'Установите: ' + summarizeParts(list);
+  }
+  return 'Потяните деталь и отпустите — она снимется. Поднесите деталь к месту и отпустите — встанет на место.';
+}
+
+function drawHUD() {
+  const ctx = hudCanvas.getContext('2d');
+  const W = 1024, H = 340;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(9,15,29,0.88)';
+  roundRect(ctx, 2, 2, W - 4, H - 4, 26);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(110,160,255,0.45)';
+  ctx.lineWidth = 3;
+  roundRect(ctx, 2, 2, W - 4, H - 4, 26);
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#93c5fd';
+  ctx.font = 'bold 34px ' + FONT;
+  ctx.fillText(LEVELS[currentLevel].hud, W / 2, 52);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 31px ' + FONT;
+  const hintLines = wrapLines(ctx, computeHint(), 950, 2);
+  let y = 98;
+  for (const line of hintLines) {
+    ctx.fillText(line, W / 2, y);
+    y += 40;
+  }
+
+  const now = performance.now();
+  if (uiState.message && now < uiState.messageUntil) {
+    ctx.fillStyle = '#ffd166';
+    ctx.font = '26px ' + FONT;
+    let msg = uiState.message;
+    if (ctx.measureText(msg).width > 960) {
+      while (msg.length > 4 && ctx.measureText(msg + '…').width > 960) msg = msg.slice(0, -1);
+      msg = msg.trimEnd() + '…';
+    }
+    ctx.fillText(msg, W / 2, y + 6);
+  }
+
+  ctx.fillStyle = '#9fb3d1';
+  ctx.font = '27px ' + FONT;
+  let stats;
+  if (uiState.mode === 'disassemble') stats = 'Снято: ' + (totalParts - installedCount()) + ' / ' + totalParts;
+  else stats = 'Установлено: ' + installedCount() + ' / ' + totalParts;
+  if (uiState.timerStart) stats += '   ·   Время: ' + fmtTime(elapsedMs());
+  ctx.fillText(stats, W / 2, H - 26);
+
+  hudTex.needsUpdate = true;
+}
+
+function setEmissive(p, hex) {
+  p.root.traverse(o => {
+    if (o.isMesh && o.material && o.material.emissive) o.material.emissive.setHex(hex);
+  });
+}
+
+function movePartTo(p, targetPos, dur, endState) {
+  p.anim = {
+    fromPos: p.root.position.clone(),
+    toPos: targetPos.clone(),
+    fromQuat: p.root.quaternion.clone(),
+    t: 0,
+    dur,
+    endState,
+  };
+  p.state = 'moving';
+  markDirty();
+}
+
+function checkWin() {
+  if (uiState.timerEnd) return;
+  if (uiState.mode === 'disassemble' && installedCount() === 0) {
+    uiState.timerEnd = performance.now();
+    say('Двигатель разобран! Время: ' + fmtTime(elapsedMs()) + '. Нажмите «Собрать».', 10);
+  } else if (uiState.mode === 'assemble' && installedCount() === totalParts) {
+    uiState.timerEnd = performance.now();
+    say('Двигатель собран! Время: ' + fmtTime(elapsedMs()) + '.', 10);
+  }
+  markDirty();
+}
+
+function resetAll(state, mode, withTimer) {
+  if (held) {
+    const p = held.part;
+    held = null;
+    setEmissive(p, 0);
+  }
+  for (const p of partList) {
+    p.anim = null;
+    p.state = state;
+    p.root.position.copy(state === 'installed' ? p.home : p.slot);
+    p.root.quaternion.copy(p.homeQuat);
+  }
+  uiState.mode = mode;
+  uiState.timerStart = withTimer ? performance.now() : 0;
+  uiState.timerEnd = 0;
+  markDirty();
+}
+
+function pressButton(action) {
+  if (typeof action === 'string' && action.startsWith('level')) {
+    setLevel(parseInt(action.slice(5), 10));
+    return;
+  }
+  if (action === 'disassemble') {
+    resetAll('installed', 'disassemble', true);
+    say('Разберите двигатель: возьмите деталь лучом, потяните её и отпустите курок.', 6);
+  } else if (action === 'assemble') {
+    resetAll('tray', 'assemble', true);
+    say('Соберите двигатель: поднесите деталь к её месту и отпустите курок.', 6);
+  } else {
+    resetAll('installed', 'free', false);
+    say('Сброс. Все детали на двигателе.', 3);
+  }
+  markDirty();
+}
+
+// ======================= Сборка/пересборка уровня =======================
+function disposeParts() {
+  for (const p of partList) {
+    scene.remove(p.root);
+    p.root.traverse(o => {
+      if (o.isMesh) {
+        if (o.geometry) o.geometry.dispose();
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) {
+          if (m && m !== hitProxyMat) m.dispose();
+        }
+      }
+    });
+  }
+  for (const ring of slotRings) {
+    scene.remove(ring);
+    ring.geometry.dispose();
+  }
+  slotRings.length = 0;
+  for (const k in P) delete P[k];
+  partList.length = 0;
+  partRoots.length = 0;
+  totalParts = 0;
+  if (blockGroup) {
+    engine.remove(blockGroup);
+    blockGroup.traverse(o => {
+      if (o.isMesh) {
+        if (o.geometry) o.geometry.dispose();
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) if (m) m.dispose();
+      }
+    });
+    blockGroup = null;
+  }
+}
+
+function setupLevel(idx) {
+  const lv = LEVELS[idx];
+  currentLevel = idx;
+  if (held) held = null;
+  if (hovered) {
+    setEmissive(hovered, 0);
+    hovered = null;
+  }
+  labelSprite.visible = false;
+  disposeParts();
+
+  const n = lv.n;
+  const cylX = [];
+  for (let i = 0; i < n; i++) cylX.push((i - (n - 1) / 2) * 0.10);
+  const L = n * 0.10 + 0.02;
+  DIMS = { n, L, halfLen: L / 2, cylX };
+  CYL_X = cylX;
+
+  blockGroup = buildBlock(DIMS);
+  engine.add(blockGroup);
+  engine.updateMatrixWorld(true);
+
+  const defs = makePartDefs(n);
+  for (const def of defs) {
+    addPart(def.id, def.name, new THREE.Vector3(def.home[0], def.home[1], def.home[2]), def.build, def.uppers);
+  }
+  for (const p of partList) {
+    for (const up of p.uppers) {
+      if (P[up]) P[up].lowers.push(p.id);
+    }
+  }
+  totalParts = partList.length;
+  layoutSlots();
+
+  if (lv.startAssemble) {
+    resetAll('tray', 'assemble', true);
+    say('Сборка на время: соберите двигатель как можно быстрее!', 6);
+  } else {
+    resetAll('installed', 'free', false);
+    say('Уровень ' + (idx + 1) + ' · ' + lv.title + ': нажмите «Разобрать» или «Собрать».', 5);
+  }
+  refreshLevelButtons();
+  markDirty();
+}
+
+function setLevel(idx) {
+  if (idx < 0 || idx >= LEVELS.length) return;
+  setupLevel(idx);
+}
+
+// ======================= Выбор деталей лучом =======================
+function pickPart(rc) {
+  scene.updateMatrixWorld();
+  const hits = rc.intersectObjects(partRoots, true);
+  for (const h of hits) {
+    let o = h.object;
+    while (o && !o.userData.partId) o = o.parent;
+    if (!o) continue;
+    const p = P[o.userData.partId];
+    if (!p) continue;
+    if (p.state === 'held' || p.state === 'moving') continue;
+    return { part: p, distance: h.distance };
+  }
+  return null;
+}
+
+const tempMat = new THREE.Matrix4();
+function controllerRay(controller) {
+  const rc = controller.userData.rc;
+  tempMat.identity().extractRotation(controller.matrixWorld);
+  rc.ray.origin.setFromMatrixPosition(controller.matrixWorld);
+  rc.ray.direction.set(0, 0, -1).applyMatrix4(tempMat);
+  return rc;
+}
+function setRay(c, color, len) {
+  c.userData.line.material.color.setHex(color);
+  c.userData.tip.material.color.setHex(color);
+  c.userData.line.scale.z = len;
+}
+
+function startHold(p, controller) {
+  const cpos = controller.getWorldPosition(new THREE.Vector3());
+  held = { part: p, controller, offset: p.root.position.clone().sub(cpos), fromState: p.state };
+  p.state = 'held';
+  p.anim = null;
+  setEmissive(p, 0x3a67b0);
+  if (hovered === p) hovered = null;
+  labelSprite.visible = false;
+  markDirty();
+}
+
+function handleSelectStart(controller) {
+  if (!renderer.xr.isPresenting || held) return;
+  const rc = controllerRay(controller);
+  const bh = rc.intersectObjects(buttons, false)[0];
+  if (bh && bh.distance < 2) {
+    pressButton(bh.object.userData.action);
+    return;
+  }
+  const hit = pickPart(rc);
+  if (!hit) return;
+  const p = hit.part;
+  if (p.state === 'installed') {
+    if (canRemove(p)) startHold(p, controller);
+    else say(removeBlockedText(p));
+  } else if (p.state === 'tray') {
+    if (canInstall(p)) startHold(p, controller);
+    else say(installBlockedText(p));
+  }
+}
+
+function handleSelectEnd(controller) {
+  if (!held || held.controller !== controller) return;
+  const p = held.part;
+  const fromState = held.fromState;
+  held = null;
+  setEmissive(p, 0);
+  const distHome = p.root.position.distanceTo(p.home);
+  if (fromState === 'installed') {
+    if (distHome > 0.12) {
+      movePartTo(p, p.slot, 0.55, 'tray');
+      say('Снято: ' + p.name, 2.5);
+    } else {
+      movePartTo(p, p.home, 0.22, 'installed');
+    }
+  } else {
+    if (distHome < 0.27 && depsOkayForInstall(p)) {
+      movePartTo(p, p.home, 0.4, 'installed');
+      say('Установлено: ' + p.name, 2.5);
+    } else {
+      movePartTo(p, p.slot, 0.4, 'tray');
+    }
+  }
+  markDirty();
+}
+
+function desktopInteract(rc) {
+  rc.far = 10;
+  const bh = rc.intersectObjects(buttons, false)[0];
+  if (bh) {
+    pressButton(bh.object.userData.action);
+    return;
+  }
+  const hit = pickPart(rc);
+  if (!hit) return;
+  const p = hit.part;
+  if (p.state === 'installed') {
+    if (canRemove(p)) {
+      movePartTo(p, p.slot, 0.55, 'tray');
+      say('Снято: ' + p.name, 2.5);
+    } else {
+      say(removeBlockedText(p));
+    }
+  } else if (p.state === 'tray') {
+    if (canInstall(p)) {
+      movePartTo(p, p.home, 0.45, 'installed');
+      say('Установлено: ' + p.name, 2.5);
+    } else {
+      say(installBlockedText(p));
+    }
+  }
+  markDirty();
+}
+
+// ======================= Контроллеры VR =======================
+const controllers = [];
+for (let i = 0; i < 2; i++) {
+  const c = renderer.xr.getController(i);
+  const line = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]),
+    new THREE.LineBasicMaterial({ color: 0x7db7ff, transparent: true, opacity: 0.9 })
+  );
+  line.scale.z = 3;
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.008, 12, 8), new THREE.MeshBasicMaterial({ color: 0x7db7ff }));
+  c.add(line);
+  c.add(tip);
+  c.userData.line = line;
+  c.userData.tip = tip;
+  c.userData.rc = new THREE.Raycaster();
+  c.userData.rc.far = 4;
+  c.visible = false;
+  c.addEventListener('selectstart', () => handleSelectStart(c));
+  c.addEventListener('selectend', () => handleSelectEnd(c));
+  scene.add(c);
+  controllers.push(c);
+}
+
+// ======================= Меню и вход в VR =======================
+const menu = document.getElementById('menu');
+const enterBtn = document.getElementById('enterVR');
+const pcBtn = document.getElementById('pcMode');
+const menuHint = document.getElementById('menuHint');
+function setMenuHint(t) { menuHint.textContent = t; }
+
+if (navigator.xr) {
+  navigator.xr.isSessionSupported('immersive-vr').then(ok => {
+    if (ok) setMenuHint('Шлем готов: нажмите «Войти в VR».');
+    else setMenuHint('WebXR-шлем не обнаружен. Можно посмотреть и поиграть в режиме ПК.');
+  }).catch(() => setMenuHint('Проверка WebXR не удалась. Можно открыть в режиме ПК.'));
+} else {
+  enterBtn.disabled = true;
+  setMenuHint('Этот браузер не поддерживает WebXR. Для шлема откройте страницу в Pico Browser по HTTPS или через localhost.');
+}
+pcBtn.addEventListener('click', () => menu.classList.add('hidden'));
+
+async function enterVR() {
+  if (!navigator.xr) {
+    setMenuHint('WebXR недоступен. Откройте страницу в Pico Browser по HTTPS.');
+    return;
+  }
+  try {
+    const session = await navigator.xr.requestSession('immersive-vr', {
+      optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'],
+    });
+    session.addEventListener('end', () => {
+      menu.classList.remove('hidden');
+      setMenuHint('Сеанс VR завершён. Можно войти снова.');
+    });
+    renderer.xr.setReferenceSpaceType('local-floor');
+    await renderer.xr.setSession(session);
+    menu.classList.add('hidden');
+    setLevel(currentLevel);
+    say('Добро пожаловать! Уровень ' + (currentLevel + 1) + ' · ' + LEVELS[currentLevel].title + '.', 6);
+  } catch (e) {
+    setMenuHint('Не удалось войти в VR: ' + (e && e.message ? e.message : e));
+  }
+}
+enterBtn.addEventListener('click', enterVR);
+
+// ======================= Управление мышью (режим ПК) =======================
+const pointer = { ndc: new THREE.Vector2(0, 0), moved: false, down: null, dragging: false };
+const rcMouse = new THREE.Raycaster();
+const orbit = { az: 0, polar: 1.18, radius: 1.6 };
+const orbitTarget = new THREE.Vector3(0, 1.05, -0.42);
+
+function updateDesktopCamera() {
+  const sp = Math.sin(orbit.polar), cp = Math.cos(orbit.polar);
+  camera.position.set(
+    orbitTarget.x + orbit.radius * sp * Math.sin(orbit.az),
+    orbitTarget.y + orbit.radius * cp,
+    orbitTarget.z + orbit.radius * sp * Math.cos(orbit.az)
+  );
+  camera.lookAt(orbitTarget);
+  camera.updateMatrixWorld();
+}
+updateDesktopCamera();
+
+function setPointerNDC(e) {
+  const r = renderer.domElement.getBoundingClientRect();
+  pointer.ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  pointer.moved = true;
+}
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (renderer.xr.isPresenting) return;
+  setPointerNDC(e);
+  pointer.down = { x: e.clientX, y: e.clientY, t: performance.now(), az: orbit.az, polar: orbit.polar };
+  pointer.dragging = false;
+  try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) {}
+});
+renderer.domElement.addEventListener('pointermove', e => {
+  if (renderer.xr.isPresenting) return;
+  setPointerNDC(e);
+  if (pointer.down) {
+    const dx = e.clientX - pointer.down.x;
+    const dy = e.clientY - pointer.down.y;
+    if (Math.abs(dx) + Math.abs(dy) > 5) pointer.dragging = true;
+    if (pointer.dragging) {
+      orbit.az = pointer.down.az - dx * 0.006;
+      orbit.polar = Math.min(1.5, Math.max(0.25, pointer.down.polar - dy * 0.004));
+      updateDesktopCamera();
+    }
+  }
+});
+renderer.domElement.addEventListener('pointerup', e => {
+  if (renderer.xr.isPresenting) return;
+  setPointerNDC(e);
+  if (pointer.down && !pointer.dragging && performance.now() - pointer.down.t < 600) {
+    rcMouse.setFromCamera(pointer.ndc, camera);
+    desktopInteract(rcMouse);
+  }
+  pointer.down = null;
+});
+renderer.domElement.addEventListener('pointercancel', () => { pointer.down = null; });
+renderer.domElement.addEventListener('wheel', e => {
+  if (renderer.xr.isPresenting) return;
+  orbit.radius = Math.min(2.6, Math.max(0.65, orbit.radius + e.deltaY * 0.0012));
+  updateDesktopCamera();
+}, { passive: true });
+// клавиши 1–4 — быстрое переключение уровней в режиме ПК
+addEventListener('keydown', e => {
+  if (e.key >= '1' && e.key <= String(LEVELS.length)) setLevel(parseInt(e.key, 10) - 1);
+});
+
+// ======================= Подсветка и наведение =======================
+function updateHover() {
+  scene.updateMatrixWorld();
+  const xr = renderer.xr.isPresenting;
+  if (held) {
+    for (const c of controllers) c.userData.line.visible = false;
+    if (hovered && hovered.state !== 'held') setEmissive(hovered, 0);
+    hovered = null;
+    labelSprite.visible = false;
+    return;
+  }
+  for (const c of controllers) c.userData.line.visible = xr;
+  let best = null;
+  if (xr) {
+    for (const c of controllers) {
+      const rc = controllerRay(c);
+      const hit = pickPart(rc);
+      let col = 0x7db7ff;
+      let len = 3;
+      if (hit) {
+        const p = hit.part;
+        const allowed = p.state === 'installed' ? canRemove(p) : depsOkayForInstall(p);
+        col = allowed ? 0x4ade80 : 0xf87171;
+        len = Math.max(0.05, Math.min(hit.distance, 4));
+        if (!best || hit.distance < best.distance) best = { part: p, distance: hit.distance };
+      }
+      setRay(c, col, len);
+    }
+  } else if (pointer.moved) {
+    rcMouse.setFromCamera(pointer.ndc, camera);
+    const hit = pickPart(rcMouse);
+    if (hit) best = { part: hit.part, distance: hit.distance };
+  }
+  const newHover = best ? best.part : null;
+  if (newHover !== hovered) {
+    if (hovered && hovered.state !== 'held') setEmissive(hovered, 0);
+    hovered = newHover;
+    if (hovered) {
+      setEmissive(hovered, 0x2b4c86);
+      updateLabel(hovered);
+    }
+    labelSprite.visible = !!hovered;
+  } else if (hovered) {
+    positionLabel(hovered);
+  }
+}
+
+// ======================= Главный цикл =======================
+const clock = new THREE.Clock();
+let uiAcc = 0;
+
+function update(dt) {
+  const xr = renderer.xr.isPresenting;
+  for (const c of controllers) c.visible = xr;
+
+  // анимации переноса деталей
+  for (const p of partList) {
+    const a = p.anim;
+    if (!a) continue;
+    a.t = Math.min(1, a.t + dt / a.dur);
+    const k = a.t * a.t * (3 - 2 * a.t);
+    p.root.position.lerpVectors(a.fromPos, a.toPos, k);
+    p.root.quaternion.slerpQuaternions(a.fromQuat, p.homeQuat, k);
+    if (a.t >= 1) {
+      p.root.position.copy(a.toPos);
+      p.root.quaternion.copy(p.homeQuat);
+      p.anim = null;
+      p.state = a.endState;
+      checkWin();
+      markDirty();
+    }
+  }
+
+  // удерживаемая деталь следует за контроллером
+  if (held) {
+    const cpos = held.controller.getWorldPosition(tmpVec1);
+    held.part.root.position.copy(cpos).add(held.offset);
+    // страховка: не проваливаемся под стол
+    if (held.part.root.position.y < TABLE_TOP + 0.02) held.part.root.position.y = TABLE_TOP + 0.02;
+  }
+
+  updateHover();
+
+  const now = performance.now();
+  if (uiState.message && now >= uiState.messageUntil) {
+    uiState.message = '';
+    uiDirty = true;
+  }
+  uiAcc += dt;
+  const timerRunning = uiState.timerStart && !uiState.timerEnd;
+  if (uiDirty || (timerRunning && uiAcc >= 0.2)) {
+    uiDirty = false;
+    uiAcc = 0;
+    drawHUD();
+  }
+}
+const tmpVec1 = new THREE.Vector3();
+
+function animate() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  update(dt);
+  renderer.render(scene, camera);
+}
+renderer.setAnimationLoop(animate);
+setupLevel(0);
+drawHUD();
+
+// Небольшой отладочный доступ (удобно проверять игру из консоли)
+window.__vrGame = {
+  P, partList, buttons, uiState, LEVELS, levelButtons,
+  pressButton, resetAll, canRemove, canInstall, depsOkayForInstall, pickPart,
+  desktopInteract, drawHUD, update, startHold, handleSelectStart, handleSelectEnd,
+  setLevel, setupLevel,
+  get hovered() { return hovered; },
+  get held() { return held; },
+  get currentLevel() { return currentLevel; },
+  camera, renderer, scene, controllerRay, controllers, THREE,
+};
+</script>
+</body>
+</html>

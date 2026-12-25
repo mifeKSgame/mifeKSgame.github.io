@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Парковка Мастер</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #040a1c; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; -webkit-user-select: none; user-select: none; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .hud { position: fixed; left: 12px; top: 12px; right: 12px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; flex-wrap: wrap; }
+  .chip { padding: 8px 14px; border-radius: 14px; color: #eaf2ff; font-weight: 700; font-size: 15px; background: rgba(6,13,32,.74); border: 1px solid rgba(120,170,255,.28); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  #pad { position: fixed; inset: auto 0 0 0; display: flex; justify-content: space-between; padding: 0 16px 18px; pointer-events: none; }
+  #pad .grp { display: flex; gap: 10px; pointer-events: auto; }
+  #pad button { width: 64px; height: 64px; border-radius: 20px; border: 1px solid rgba(120,170,255,.35); background: rgba(15,32,70,.8); color: #eaf2ff; font-size: 26px; font-weight: 800; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; }
+  #pad button:active, #pad button.on { background: rgba(59,130,246,.8); }
+  @media (min-width: 900px) { #pad { opacity: .55; } }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="hud"><div class="chip" id="lvl">Уровень 1 / 5</div><div class="chip" id="st">Парковка: 🚗</div></div>
+<div id="pad">
+  <div class="grp"><button data-k="l">◀</button><button data-k="r">▶</button></div>
+  <div class="grp"><button data-k="b">▼</button><button data-k="g">▲</button></div>
+</div>
+<script>
+(() => {
+  'use strict';
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  let W = 0, H = 0, DPR = 1;
+  function resize() { DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = Math.floor(W * DPR); cv.height = Math.floor(H * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+  resize(); addEventListener('resize', resize);
+
+  const CAR_L = 4.2, CAR_W = 1.9;
+  const LEVELS = [
+    { w: 24, h: 14, spawn: { x: 4, y: 7, a: 0 }, target: { x: 19.5, y: 7, a: Math.PI / 2 }, obs: [{ x: 11, y: 4, w: 4.4, h: 2.1, car: true }, { x: 11, y: 10, w: 4.4, h: 2.1, car: true }, { x: 16, y: 3.5, w: 0.6, h: 2.5 }] },
+    { w: 26, h: 15, spawn: { x: 4, y: 3, a: 0.35 }, target: { x: 21.5, y: 11.5, a: Math.PI }, obs: [{ x: 13, y: 6, w: 6, h: 3, car: true }, { x: 9, y: 11, w: 4.4, h: 2.1, car: true }, { x: 19, y: 6, w: 0.6, h: 4 }] },
+    { w: 26, h: 16, spawn: { x: 3.5, y: 12.5, a: 0 }, target: { x: 22.5, y: 12.5, a: Math.PI / 2 }, obs: [{ x: 8, y: 12.5, w: 0.6, h: 5 }, { x: 14, y: 8, w: 5, h: 2.4, car: true }, { x: 14, y: 13, w: 5, h: 2.4, car: true }, { x: 19.5, y: 7, w: 4.4, h: 2.1, car: true }] },
+    { w: 28, h: 16, spawn: { x: 3.5, y: 8, a: 0 }, target: { x: 25, y: 4, a: Math.PI }, obs: [{ x: 10, y: 8, w: 0.6, h: 6 }, { x: 10, y: 8 + 3.6, w: 0.6, h: 0 }, { x: 17, y: 4, w: 5, h: 2.4, car: true }, { x: 17, y: 12, w: 5, h: 2.4, car: true }, { x: 22.5, y: 9, w: 4.4, h: 2.1, car: true }, { x: 21, y: 13.5, w: 7, h: 0.6 }] },
+    { w: 28, h: 17, spawn: { x: 3.5, y: 14, a: 0 }, target: { x: 14, y: 8.5, a: Math.PI / 2 }, obs: [{ x: 9, y: 5, w: 6, h: 0.6 }, { x: 19, y: 5, w: 6, h: 0.6 }, { x: 9, y: 12, w: 6, h: 0.6 }, { x: 19, y: 12, w: 6, h: 0.6 }, { x: 14, y: 3, w: 4.6, h: 2.2, car: true }, { x: 14, y: 14, w: 4.6, h: 2.2, car: true }, { x: 5, y: 5, w: 2.2, h: 4.6, car: true }, { x: 23, y: 12, w: 2.2, h: 4.6, car: true }] }
+  ];
+  let level = 0, crush = 0, overlay = null, overlayT = 0;
+  const car = { x: 0, y: 0, a: 0, v: 0 };
+  function resetCar() { const L = LEVELS[level]; car.x = L.spawn.x; car.y = L.spawn.y; car.a = L.spawn.a; car.v = 0; }
+  resetCar();
+
+  // ---------- ввод ----------
+  const keys = { l: 0, r: 0, g: 0, b: 0 };
+  const keyMap = { ArrowLeft: 'l', a: 'l', A: 'l', ф: 'l', Ф: 'l', ArrowRight: 'r', d: 'r', D: 'r', в: 'r', В: 'r', ArrowUp: 'g', w: 'g', W: 'g', ц: 'g', Ц: 'g', ArrowDown: 'b', s: 'b', S: 'b', ы: 'b', Ы: 'b' };
+  addEventListener('keydown', e => { const k = keyMap[e.key]; if (k) { keys[k] = 1; e.preventDefault(); } });
+  addEventListener('keyup', e => { const k = keyMap[e.key]; if (k) keys[k] = 0; });
+  const ptr = {};
+  document.querySelectorAll('#pad button').forEach(b => {
+    const k = b.dataset.k;
+    const on = e => { e.preventDefault(); ptr[k] = 1; keys[k] = 1; b.classList.add('on'); };
+    const off = e => { e.preventDefault(); ptr[k] = 0; keys[k] = 0; b.classList.remove('on'); };
+    b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
+  });
+
+  // ---------- геометрия ----------
+  function corners(cx, cy, a) {
+    const c = Math.cos(a), s = Math.sin(a), hl = CAR_L / 2, hw = CAR_W / 2;
+    return [
+      [cx + c * hl - s * hw, cy + s * hl + c * hw], [cx + c * hl + s * hw, cy + s * hl - c * hw],
+      [cx - c * hl + s * hw, cy - s * hl - c * hw], [cx - c * hl - s * hw, cy - s * hl + c * hw]
+    ];
+  }
+  function carHitsRect(cx, cy, a, r) {
+    const c = Math.cos(a), s = Math.sin(a), hl = CAR_L / 2, hw = CAR_W / 2;
+    const rx = r.x, ry = r.y, rhw = r.w / 2, rhh = r.h / 2;
+    const dx = cx - rx, dy = cy - ry;
+    const axes = [[c, s], [-s, c], [1, 0], [0, 1]];
+    for (const [ax, ay] of axes) {
+      const dist = Math.abs(dx * ax + dy * ay);
+      const carR = hl * Math.abs(c * ax + s * ay) + hw * Math.abs(-s * ax + c * ay);
+      const boxR = rhw * Math.abs(ax) + rhh * Math.abs(ay);
+      if (dist > carR + boxR) return false;
+    }
+    return true;
+  }
+  function hitSomething() {
+    const L = LEVELS[level];
+    for (const [x, y] of corners(car.x, car.y, car.a)) {
+      if (x < 0.2 || y < 0.2 || x > L.w - 0.2 || y > L.h - 0.2) return true;
+    }
+    for (const o of L.obs) if (o.w > 0 && o.h > 0 && carHitsRect(car.x, car.y, car.a, o)) return true;
+    return false;
+  }
+  function boom() {
+    crush++;
+    document.getElementById('st').textContent = 'Аварии: ' + crush;
+    overlay = 'boom'; overlayT = 0.45;
+  }
+  function angDiff(a, b) { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }
+
+  function update(dt) {
+    const L = LEVELS[level];
+    if (overlay === 'boom') { overlayT -= dt; if (overlayT <= 0) { overlay = null; resetCar(); } return; }
+    if (overlay === 'done') { overlayT -= dt; if (overlayT <= 0) { overlay = null; level = (level + 1) % LEVELS.length; resetCar(); document.getElementById('lvl').textContent = 'Уровень ' + (level + 1) + ' / ' + LEVELS.length; } return; }
+
+    const gas = keys.g ? 1 : 0, brake = keys.b ? 1 : 0;
+    const steer = (keys.l ? -1 : 0) + (keys.r ? 1 : 0);
+    // разгон / торможение / задний ход
+    if (gas) car.v += 5.5 * dt;
+    else if (brake) car.v -= 5.5 * dt;
+    else car.v *= Math.exp(-2.2 * dt);
+    car.v = Math.max(-4, Math.min(6.5, car.v));
+    if (Math.abs(car.v) < 0.03) car.v = 0;
+    // поворот (велосипедная модель)
+    if (steer && Math.abs(car.v) > 0.05) {
+      car.a += steer * 0.9 * Math.sign(car.v) * Math.min(1, Math.abs(car.v) / 2.2) * dt * (Math.abs(car.v) > 3.5 ? 1.6 : 1.25);
+    }
+    car.x += Math.cos(car.a) * car.v * dt;
+    car.y += Math.sin(car.a) * car.v * dt;
+    if (hitSomething()) { car.v = 0; boom(); return; }
+    // проверка парковки
+    const d = Math.hypot(car.x - L.target.x, car.y - L.target.y);
+    const da = Math.abs(angDiff(car.a, L.target.a));
+    if (d < 0.85 && (da < 0.28 || Math.abs(da - Math.PI) < 0.28) && Math.abs(car.v) < 0.6) {
+      overlay = 'done'; overlayT = 1.1;
+    }
+  }
+
+  function draw() {
+    const L = LEVELS[level];
+    ctx.fillStyle = '#040a1c'; ctx.fillRect(0, 0, W, H);
+    const pad = 24;
+    const s = Math.min((W - pad * 2) / L.w, (H - 170) / L.h);
+    const ox = (W - L.w * s) / 2, oy = 70 + (H - 170 - L.h * s) / 2;
+    const X = x => ox + x * s, Y = y => oy + y * s;
+    // площадка
+    ctx.fillStyle = '#0d1b35'; roundRect(X(0), Y(0), L.w * s, L.h * s, 18); ctx.fill();
+    ctx.strokeStyle = 'rgba(96,165,250,.35)'; ctx.lineWidth = 2; ctx.stroke();
+    // сетка-разметка
+    ctx.strokeStyle = 'rgba(96,165,250,.08)'; ctx.lineWidth = 1;
+    for (let gx = 0; gx <= L.w; gx += 2) { ctx.beginPath(); ctx.moveTo(X(gx), Y(0)); ctx.lineTo(X(gx), Y(L.h)); ctx.stroke(); }
+    for (let gy = 0; gy <= L.h; gy += 2) { ctx.beginPath(); ctx.moveTo(X(0), Y(gy)); ctx.lineTo(X(L.w), Y(gy)); ctx.stroke(); }
+    // препятствия
+    for (const o of L.obs) {
+      if (o.w <= 0 || o.h <= 0) continue;
+      if (o.car) {
+        drawCarRect(X(o.x), Y(o.y), o.w * s, o.h * s, 0, '#475569', '#64748b');
+      } else {
+        ctx.fillStyle = '#1e293b'; roundRect(X(o.x - o.w / 2), Y(o.y - o.h / 2), o.w * s, o.h * s, 6); ctx.fill();
+        ctx.strokeStyle = 'rgba(148,163,184,.35)'; ctx.lineWidth = 2; ctx.stroke();
+      }
+    }
+    // целевое место
+    const tx = X(L.target.x), ty = Y(L.target.y);
+    ctx.save(); ctx.translate(tx, ty); ctx.rotate(L.target.a);
+    ctx.fillStyle = 'rgba(34,211,238,.12)'; ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 3; ctx.setLineDash([9, 7]);
+    roundRect(-CAR_L / 2 * s, -CAR_W / 2 * s, CAR_L * s, CAR_W * s, 10); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+    // машина игрока
+    ctx.save(); ctx.translate(X(car.x), Y(car.y)); ctx.rotate(car.a);
+    const hl = CAR_L / 2 * s, hw = CAR_W / 2 * s;
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; roundRect(-hl + 5, -hw + 6, hl * 2, hw * 2, 12); ctx.fill();
+    ctx.fillStyle = '#2563eb'; roundRect(-hl, -hw, hl * 2, hw * 2, 12); ctx.fill();
+    ctx.fillStyle = '#0b1220'; roundRect(hl * 0.12, -hw * 0.78, hl * 0.62, hw * 1.56, 7); ctx.fill(); // стекло
+    ctx.fillStyle = '#93c5fd'; ctx.fillRect(hl * 0.82, -hw * 0.7, 5, hw * 0.42); ctx.fillRect(hl * 0.82, hw * 0.28, 5, hw * 0.42);
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(-hl + 3, -hw * 0.7, 3, hw * 0.45); ctx.fillRect(-hl + 3, hw * 0.25, 3, hw * 0.45);
+    ctx.restore();
+    // оверлеи
+    ctx.textAlign = 'center';
+    if (overlay === 'boom') {
+      ctx.fillStyle = 'rgba(127,29,29,.55)'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#fecaca'; ctx.font = 'bold 42px -apple-system, "Segoe UI", Arial, sans-serif'; ctx.fillText('💥 Бум! Возврат на старт', W / 2, H / 2);
+    } else if (overlay === 'done') {
+      ctx.fillStyle = 'rgba(6,78,59,.6)'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#a7f3d0'; ctx.font = 'bold 44px -apple-system, "Segoe UI", Arial, sans-serif'; ctx.fillText('✅ Припарковано!', W / 2, H / 2);
+    } else {
+      ctx.fillStyle = '#9fb3d1'; ctx.font = 'bold 14px -apple-system, "Segoe UI", Arial, sans-serif';
+      ctx.fillText('Загони машину в голубую зону парковки (газ ▲, задний ход ▼, руль ◀ ▶)', W / 2, H - 14);
+    }
+  }
+  function drawCarRect(cx, cy, w, h, rot, body, glass) {
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot);
+    ctx.fillStyle = body; roundRect(-w / 2, -h / 2, w, h, 10); ctx.fill();
+    ctx.fillStyle = '#0b1220'; roundRect(-w * 0.28, -h * 0.36, w * 0.56, h * 0.72, 6); ctx.fill();
+    ctx.fillStyle = glass; ctx.fillRect(w * 0.3, -h * 0.3, 4, h * 0.25); ctx.fillRect(w * 0.3, h * 0.05, 4, h * 0.25);
+    ctx.restore();
+  }
+  function roundRect(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath(); ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    update(dt); draw();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+  window.__parking = { get state() { return { level, crush, overlay, car: { ...car } }; }, keys, update, resetCar };
+})();
+</script>
+</body>
+</html>

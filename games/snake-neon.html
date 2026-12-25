@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Змейка Неон</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #040a1c; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; -webkit-user-select: none; user-select: none; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .hud { position: fixed; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
+  .chip { padding: 8px 14px; border-radius: 14px; color: #eaf2ff; font-weight: 700; font-size: 15px; background: rgba(6,13,32,.74); border: 1px solid rgba(52,211,153,.35); }
+  #pad { position: fixed; right: 16px; bottom: 16px; display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(2, 56px); gap: 8px; }
+  #pad button { border-radius: 16px; border: 1px solid rgba(120,170,255,.35); background: rgba(15,32,70,.78); color: #eaf2ff; font-size: 22px; font-weight: 800; touch-action: none; cursor: pointer; }
+  #pad button:active { background: rgba(52,211,153,.45); }
+  #pad .u { grid-column: 2; grid-row: 1; } #pad .l { grid-column: 1; grid-row: 2; } #pad .d { grid-column: 2; grid-row: 2; } #pad .r { grid-column: 3; grid-row: 2; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="hud"><div class="chip" id="h1">Очки: 0</div><div class="chip" id="h2">Рекорд: 0</div></div>
+<div id="pad"><button class="u" data-d="u">▲</button><button class="l" data-d="l">◀</button><button class="d" data-d="d">▼</button><button class="r" data-d="r">▶</button></div>
+<script>
+(() => {
+  'use strict';
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  let W = 0, H = 0, DPR = 1;
+  function resize() { DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = Math.floor(W * DPR); cv.height = Math.floor(H * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+  resize(); addEventListener('resize', resize);
+
+  const N = 20;
+  let cell = 20, bx = 0, by = 0;
+  function layout() { cell = Math.floor(Math.min(W, H - 40) * 0.94 / N); bx = Math.floor((W - cell * N) / 2); by = Math.floor((H - cell * N) / 2); }
+  layout(); addEventListener('resize', layout);
+
+  let snake, dir, nextDir, food, score, alive, over, stepAcc, stepMs, best = 0;
+  try { best = parseInt(localStorage.getItem('snake-neon-best') || '0', 10) || 0; } catch (e) {}
+
+  function reset() {
+    snake = [{ x: 9, y: 10 }, { x: 8, y: 10 }, { x: 7, y: 10 }];
+    dir = { x: 1, y: 0 }; nextDir = { x: 1, y: 0 };
+    score = 0; alive = true; over = false; stepAcc = 0; stepMs = 150;
+    placeFood();
+    document.getElementById('h1').textContent = 'Очки: 0';
+    document.getElementById('h2').textContent = 'Рекорд: ' + best;
+  }
+  function placeFood() {
+    do { food = { x: Math.floor(Math.random() * N), y: Math.floor(Math.random() * N) }; }
+    while (snake.some(s => s.x === food.x && s.y === food.y));
+  }
+  function setDir(nx, ny) {
+    if (!alive) { reset(); return; }
+    if (dir.x === -nx && dir.y === -ny) return;
+    if (dir.x === nx && dir.y === ny) return;
+    nextDir = { x: nx, y: ny };
+  }
+  addEventListener('keydown', e => {
+    const k = e.key;
+    if (k === 'ArrowUp' || k === 'w' || k === 'W' || k === 'ц' || k === 'Ц') { setDir(0, -1); e.preventDefault(); }
+    else if (k === 'ArrowDown' || k === 's' || k === 'S' || k === 'ы' || k === 'Ы') { setDir(0, 1); e.preventDefault(); }
+    else if (k === 'ArrowLeft' || k === 'a' || k === 'A' || k === 'ф' || k === 'Ф') { setDir(-1, 0); e.preventDefault(); }
+    else if (k === 'ArrowRight' || k === 'd' || k === 'D' || k === 'в' || k === 'В') { setDir(1, 0); e.preventDefault(); }
+    else if (k === ' ' || k === 'Enter') { if (!alive) reset(); e.preventDefault(); }
+  });
+  document.querySelectorAll('#pad button').forEach(b => b.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const d = b.dataset.d;
+    if (d === 'u') setDir(0, -1); else if (d === 'd') setDir(0, 1); else if (d === 'l') setDir(-1, 0); else setDir(1, 0);
+  }));
+  let sw = null;
+  cv.addEventListener('pointerdown', e => { sw = { x: e.clientX, y: e.clientY }; if (!alive) reset(); });
+  addEventListener('pointerup', e => {
+    if (!sw) return;
+    const dx = e.clientX - sw.x, dy = e.clientY - sw.y; sw = null;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    if (Math.abs(dx) > Math.abs(dy)) setDir(dx > 0 ? 1 : -1, 0); else setDir(0, dy > 0 ? 1 : -1);
+  });
+
+  function step() {
+    dir = nextDir;
+    const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+    if (head.x < 0 || head.y < 0 || head.x >= N || head.y >= N || snake.some((s, i) => i < snake.length - 1 && s.x === head.x && s.y === head.y)) {
+      alive = false; over = true;
+      if (score > best) { best = score; try { localStorage.setItem('snake-neon-best', String(best)); } catch (e) {} }
+      return;
+    }
+    snake.unshift(head);
+    if (head.x === food.x && head.y === food.y) {
+      score += 10; placeFood(); stepMs = Math.max(70, stepMs - 3);
+    } else snake.pop();
+    document.getElementById('h1').textContent = 'Очки: ' + score;
+    document.getElementById('h2').textContent = 'Рекорд: ' + best;
+  }
+  function update(dt) {
+    if (!alive) return;
+    stepAcc += dt * 1000;
+    while (stepAcc >= stepMs && alive) { stepAcc -= stepMs; step(); }
+  }
+  function rr(x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  function draw() {
+    ctx.fillStyle = '#040a1c'; ctx.fillRect(0, 0, W, H);
+    const gx = bx, gy = by, gs = cell * N;
+    ctx.fillStyle = '#08142c'; rr(gx - 10, gy - 10, gs + 20, gs + 20, 22); ctx.fill();
+    ctx.strokeStyle = 'rgba(52,211,153,.35)'; ctx.lineWidth = 2; rr(gx - 10, gy - 10, gs + 20, gs + 20, 22); ctx.stroke();
+    // сетка
+    ctx.strokeStyle = 'rgba(120,170,255,.06)'; ctx.lineWidth = 1;
+    for (let i = 1; i < N; i++) {
+      ctx.beginPath(); ctx.moveTo(gx + i * cell, gy); ctx.lineTo(gx + i * cell, gy + gs); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(gx, gy + i * cell); ctx.lineTo(gx + gs, gy + i * cell); ctx.stroke();
+    }
+    // еда
+    ctx.save(); ctx.shadowColor = '#fb7185'; ctx.shadowBlur = 18; ctx.fillStyle = '#fb7185';
+    ctx.beginPath(); ctx.arc(gx + food.x * cell + cell / 2, gy + food.y * cell + cell / 2, cell * 0.32, 0, 7); ctx.fill(); ctx.restore();
+    // змейка
+    ctx.save(); ctx.shadowColor = '#34d399'; ctx.shadowBlur = 14;
+    snake.forEach((s, i) => {
+      ctx.fillStyle = i === 0 ? '#6ee7b7' : (i % 2 ? '#10b981' : '#059669');
+      rr(gx + s.x * cell + 2, gy + s.y * cell + 2, cell - 4, cell - 4, cell * 0.28); ctx.fill();
+    });
+    ctx.restore();
+    // глаза
+    const h = snake[0];
+    ctx.fillStyle = '#031524';
+    const cx = gx + h.x * cell + cell / 2, cy = gy + h.y * cell + cell / 2;
+    const ex = dir.x * cell * 0.16, ey = dir.y * cell * 0.16;
+    ctx.beginPath(); ctx.arc(cx + ex - dir.y * cell * 0.14, cy + ey - dir.x * cell * 0.14, cell * 0.07, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + ex + dir.y * cell * 0.14, cy + ey + dir.x * cell * 0.14, cell * 0.07, 0, 7); ctx.fill();
+    if (over) {
+      ctx.fillStyle = 'rgba(3,8,22,.72)'; ctx.fillRect(0, 0, W, H);
+      ctx.textAlign = 'center'; ctx.fillStyle = '#eaf2ff'; ctx.font = 'bold 40px -apple-system, "Segoe UI", Arial, sans-serif';
+      ctx.fillText('🐍 Игра окончена', W / 2, H / 2 - 14);
+      ctx.font = 'bold 22px -apple-system, "Segoe UI", Arial, sans-serif'; ctx.fillStyle = '#93c5fd';
+      ctx.fillText('Очки: ' + score + ' · рекорд: ' + best, W / 2, H / 2 + 24);
+      ctx.font = 'bold 17px -apple-system, "Segoe UI", Arial, sans-serif'; ctx.fillStyle = '#cbd5e1';
+      ctx.fillText('Коснитесь экрана, нажмите пробел или стрелку — заново', W / 2, H / 2 + 60);
+    }
+  }
+  let last = performance.now();
+  function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; update(dt); draw(); requestAnimationFrame(loop); }
+  reset();
+  requestAnimationFrame(loop);
+  window.__snake = { get state() { return { score, alive, over, len: snake.length, stepMs }; }, step, setDir, reset };
+})();
+</script>
+</body>
+</html>

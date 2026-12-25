@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#040917">
+<title>mifeKS · Игры — играй в браузере и VR</title>
+<meta name="description" content="Игровой хаб mifeKS: гонки, авто-аркады и VR-игры в браузере. 10 игр, поддержка VR-шлемов через WebXR, загрузка своей HTML-игры.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1f4d'/%3E%3Crect x='12' y='22' width='40' height='22' rx='11' fill='%233b82f6'/%3E%3Ccircle cx='22' cy='33' r='4' fill='%23fff'/%3E%3Ccircle cx='42' cy='30' r='3' fill='%2360a5fa'/%3E%3Ccircle cx='48' cy='36' r='3' fill='%2334d399'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #040917;
+    --bg2: #071226;
+    --card: rgba(255, 255, 255, 0.055);
+    --card2: rgba(255, 255, 255, 0.085);
+    --stroke: rgba(130, 170, 255, 0.16);
+    --stroke2: rgba(130, 170, 255, 0.32);
+    --text: #eef4ff;
+    --muted: #8ea3c8;
+    --accent: #3b82f6;
+    --accent2: #60a5fa;
+    --cyan: #22d3ee;
+    --good: #34d399;
+    --radius: 22px;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 16px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body.noscroll { overflow: hidden; }
+  button { font-family: inherit; color: inherit; }
+  a { color: inherit; }
+  .bg-decor { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+    background:
+      radial-gradient(900px 600px at 85% -10%, rgba(37, 99, 235, 0.32), transparent 60%),
+      radial-gradient(800px 600px at -10% 25%, rgba(14, 165, 233, 0.16), transparent 60%),
+      radial-gradient(900px 700px at 50% 110%, rgba(29, 78, 216, 0.22), transparent 65%),
+      linear-gradient(180deg, #050b1c 0%, #040917 55%, #030712 100%);
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+
+  /* ---------- Верхняя панель (iOS glass) ---------- */
+  .topbar { position: sticky; top: 0; z-index: 50; background: rgba(6, 13, 30, 0.72);
+    -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+  .topbar-inner { max-width: 1180px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 800; font-size: 19px; letter-spacing: -0.01em; white-space: nowrap; }
+  .brand-mark { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; font-size: 19px;
+    background: linear-gradient(160deg, #3b82f6, #1d4ed8); box-shadow: 0 6px 18px rgba(37, 99, 235, 0.45), inset 0 1px 0 rgba(255,255,255,0.35); }
+  .brand small { color: var(--accent2); font-weight: 700; }
+  .search { flex: 1 1 220px; min-width: 160px; position: relative; }
+  .search input { width: 100%; height: 40px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(255, 255, 255, 0.07); color: var(--text); padding: 0 14px 0 38px; font-size: 15px; outline: none;
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: border-color .15s, background .15s; }
+  .search input::placeholder { color: #7e93b8; }
+  .search input:focus { border-color: rgba(96, 165, 250, 0.65); background: rgba(255, 255, 255, 0.1); }
+  .search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; opacity: 0.6; pointer-events: none; }
+  .top-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+  .pill-btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--stroke2);
+    background: rgba(255,255,255,0.06); color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; white-space: nowrap;
+    transition: transform .15s ease, background .15s ease, box-shadow .15s ease; }
+  .pill-btn:hover { background: rgba(255,255,255,0.11); transform: translateY(-1px); }
+  .pill-btn.primary { border-color: rgba(96,165,250,0.8); background: linear-gradient(180deg, #3b82f6, #2563eb); box-shadow: 0 8px 22px rgba(37,99,235,.42), inset 0 1px 0 rgba(255,255,255,.28); }
+  .pill-btn.primary:hover { box-shadow: 0 10px 26px rgba(37,99,235,.55), inset 0 1px 0 rgba(255,255,255,.28); }
+  .pill-btn.ghost { border-color: rgba(255,255,255,0.1); color: #b9c9e6; }
+
+  /* ---------- Hero ---------- */
+  .hero { margin: 22px 0 18px; border-radius: 30px; padding: 38px 36px 34px; position: relative; overflow: hidden;
+    background:
+      radial-gradient(120% 150% at 100% 0%, rgba(59,130,246,0.42), transparent 55%),
+      radial-gradient(100% 140% at 0% 100%, rgba(14,165,233,0.22), transparent 60%),
+      linear-gradient(160deg, #0c1c40 0%, #081226 55%, #060e20 100%);
+    border: 1px solid rgba(120,170,255,0.2);
+    box-shadow: 0 30px 70px rgba(2, 8, 24, 0.55), inset 0 1px 0 rgba(255,255,255,0.08); }
+  .hero-badge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    color: #bfdbfe; background: rgba(59,130,246,0.16); border: 1px solid rgba(96,165,250,0.35); }
+  .hero-badge i { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 10px var(--good); display: inline-block; }
+  .hero h1 { margin: 16px 0 10px; font-size: clamp(30px, 5vw, 46px); line-height: 1.06; letter-spacing: -0.025em; font-weight: 800; max-width: 760px; }
+  .hero h1 em { font-style: normal; background: linear-gradient(90deg, #60a5fa, #22d3ee 55%, #34d399); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero p { margin: 0 0 22px; max-width: 620px; color: #b6c7e6; font-size: 17px; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .hero-facts { display: flex; flex-wrap: wrap; gap: 26px; margin-top: 26px; }
+  .hero-facts div { min-width: 90px; }
+  .hero-facts b { display: block; font-size: 24px; letter-spacing: -0.02em; }
+  .hero-facts span { color: var(--muted); font-size: 13px; }
+  .hero-emoji { position: absolute; right: 26px; bottom: -16px; font-size: 150px; line-height: 1; opacity: 0.16; transform: rotate(-8deg); pointer-events: none; filter: grayscale(0.2); }
+
+  /* ---------- Категории (сегмент-контрол iOS) ---------- */
+  .cats { position: sticky; top: 65px; z-index: 40; padding: 12px 0 10px; background: linear-gradient(180deg, rgba(4,9,23,0.92), rgba(4,9,23,0.72) 70%, transparent);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .segmented { display: inline-flex; gap: 2px; padding: 4px; border-radius: 16px; background: rgba(118, 138, 178, 0.18); border: 1px solid rgba(255,255,255,0.06);
+    max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .segmented::-webkit-scrollbar { display: none; }
+  .seg { border: 0; background: transparent; color: #a9bcdd; font-size: 14px; font-weight: 600; padding: 9px 15px; border-radius: 12px; cursor: pointer; white-space: nowrap;
+    transition: background .18s ease, color .18s ease, box-shadow .18s ease; display: inline-flex; align-items: center; gap: 6px; }
+  .seg:hover { color: #fff; }
+  .seg .cnt { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: rgba(255,255,255,0.1); color: #cfe0ff; }
+  .seg.active { background: linear-gradient(180deg, #3b82f6, #2563eb); color: #fff; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.5), inset 0 1px 0 rgba(255,255,255,0.25); }
+  .seg.active .cnt { background: rgba(255,255,255,0.22); color: #fff; }
+
+  /* ---------- Секция и сетка ---------- */
+  .list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 14px 0 16px; }
+  .list-head h2 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
+  .list-head span { color: var(--muted); font-size: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; padding-bottom: 28px; }
+  .card { position: relative; display: flex; flex-direction: column; text-align: left; padding: 0; border-radius: var(--radius); overflow: hidden; cursor: pointer;
+    background: var(--card); border: 1px solid var(--stroke); color: var(--text);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+  .card:hover { transform: translateY(-4px); border-color: var(--stroke2); box-shadow: 0 18px 40px rgba(2, 8, 24, 0.55); }
+  .card:active { transform: translateY(-1px) scale(0.995); }
+  .cover { position: relative; height: 142px; display: grid; place-items: center; overflow: hidden; }
+  .cover::after { content: ""; position: absolute; inset: 0; background: radial-gradient(90% 90% at 70% 15%, rgba(255,255,255,0.28), transparent 55%), linear-gradient(180deg, transparent 45%, rgba(3, 8, 22, 0.55)); }
+  .cover .emoji { position: relative; z-index: 1; font-size: 58px; line-height: 1; filter: drop-shadow(0 10px 18px rgba(0,0,0,0.4)); transform: translateY(-4px); }
+  .cover .badges { position: absolute; z-index: 2; top: 12px; left: 12px; display: flex; gap: 6px; }
+  .badge { font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; padding: 5px 9px; border-radius: 999px;
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); background: rgba(4, 10, 26, 0.55); border: 1px solid rgba(255,255,255,0.18); color: #e6efff; }
+  .badge.vr { background: linear-gradient(180deg, rgba(34, 211, 238, 0.92), rgba(14, 165, 233, 0.92)); border-color: rgba(165, 243, 252, 0.7); color: #031524; }
+  .cover .play-dot { position: absolute; z-index: 2; right: 12px; bottom: 12px; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
+    background: rgba(255,255,255,0.92); color: #0b1f4d; font-size: 15px; font-weight: 900; box-shadow: 0 8px 18px rgba(0,0,0,0.35); padding-left: 2px; }
+  .card-body { padding: 13px 15px 15px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+  .card-title { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+  .card-desc { color: #93a8cc; font-size: 13.5px; line-height: 1.4; flex: 1; }
+  .card-meta { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: #7f95bb; font-size: 12px; font-weight: 600; }
+  .card-meta b { color: #bfdbfe; font-weight: 700; }
+  .card .del { position: absolute; z-index: 3; top: 10px; right: 10px; width: 32px; height: 32px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(4, 10, 26, 0.6); color: #ffb4b4; font-size: 15px; cursor: pointer; display: grid; place-items: center; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .card .del:hover { background: rgba(239, 68, 68, 0.35); }
+  .upload-card { border: 1.5px dashed rgba(96, 165, 250, 0.45); background: rgba(59, 130, 246, 0.07); align-items: center; justify-content: center; text-align: center; min-height: 230px; padding: 22px; gap: 8px; }
+  .upload-card:hover { border-color: rgba(96, 165, 250, 0.85); }
+  .upload-card .plus { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; font-size: 26px; background: rgba(59,130,246,0.22); border: 1px solid rgba(96,165,250,0.4); }
+  .upload-card b { font-size: 16px; }
+  .upload-card span { color: var(--muted); font-size: 13px; }
+  .empty { grid-column: 1 / -1; text-align: center; padding: 44px 20px; color: var(--muted); border: 1px solid var(--stroke); border-radius: var(--radius); background: var(--card); }
+  .empty b { display: block; color: var(--text); font-size: 18px; margin-bottom: 6px; }
+  footer { padding: 26px 0 40px; color: #6f84a8; font-size: 13px; border-top: 1px solid rgba(255,255,255,0.06); margin-top: 10px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: space-between; }
+  footer a { color: #9db8e8; }
+
+  /* ---------- Плеер ---------- */
+  .player { position: fixed; inset: 0; z-index: 100; display: none; flex-direction: column; background: #030712; }
+  .player.open { display: flex; }
+  .player-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: rgba(7, 14, 32, 0.9);
+    -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .player-title { font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+  .icon-btn { height: 38px; padding: 0 13px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.07); color: var(--text);
+    font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .icon-btn:hover { background: rgba(255,255,255,0.13); }
+  .icon-btn.accent { border-color: rgba(96,165,250,0.7); background: linear-gradient(180deg, #3b82f6, #2563eb); }
+  .vr-note { display: none; align-items: center; gap: 10px; padding: 9px 16px; font-size: 13.5px; color: #d7ecff;
+    background: linear-gradient(90deg, rgba(14,165,233,0.28), rgba(59,130,246,0.16)); border-bottom: 1px solid rgba(96,165,250,0.25); }
+  .vr-note.show { display: flex; }
+  .player iframe { flex: 1; width: 100%; border: 0; background: #020617; display: block; }
+
+  /* ---------- Модалка загрузки (шторка в стиле iOS) ---------- */
+  .modal { position: fixed; inset: 0; z-index: 120; display: none; align-items: center; justify-content: center; padding: 18px;
+    background: rgba(2, 6, 18, 0.66); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .modal.open { display: flex; }
+  .sheet { width: min(540px, 100%); max-height: 92vh; overflow-y: auto; border-radius: 28px; padding: 10px 24px 24px;
+    background: linear-gradient(180deg, #0c1936 0%, #081226 100%); border: 1px solid rgba(130, 170, 255, 0.24);
+    box-shadow: 0 40px 90px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255,255,255,0.1); }
+  .grabber { width: 42px; height: 5px; border-radius: 99px; background: rgba(255,255,255,0.25); margin: 6px auto 16px; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+  .sheet-head h3 { margin: 0; font-size: 21px; letter-spacing: -0.01em; }
+  .sheet-close { width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgba(255,255,255,0.1); color: #cfe0ff; font-size: 18px; cursor: pointer; }
+  .sheet p.sub { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
+  .dropzone { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 26px 16px; border-radius: 20px;
+    border: 1.5px dashed rgba(96, 165, 250, 0.5); background: rgba(59, 130, 246, 0.08); cursor: pointer; transition: background .15s, border-color .15s; }
+  .dropzone:hover, .dropzone.drag { background: rgba(59, 130, 246, 0.16); border-color: rgba(96, 165, 250, 0.95); }
+  .dropzone .dz-ico { font-size: 34px; line-height: 1; }
+  .dropzone b { font-size: 15.5px; }
+  .dropzone span { color: var(--muted); font-size: 13px; }
+  .dropzone .file-chip { margin-top: 6px; padding: 5px 12px; border-radius: 999px; background: rgba(52, 211, 153, 0.16); border: 1px solid rgba(52, 211, 153, 0.45); color: #a7f3d0; font-size: 13px; font-weight: 600; word-break: break-all; }
+  .field { margin-top: 14px; }
+  .field label { display: block; font-size: 13px; color: #a9bcdd; margin-bottom: 6px; }
+  .field input { width: 100%; height: 44px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.07); color: var(--text); padding: 0 14px; font-size: 15px; outline: none; font-family: inherit; }
+  .field input:focus { border-color: rgba(96, 165, 250, 0.7); }
+  .sheet-actions { display: flex; gap: 10px; margin-top: 18px; }
+  .sheet-actions .pill-btn { flex: 1; justify-content: center; height: 46px; border-radius: 15px; font-size: 15px; }
+  .sheet-note { margin-top: 12px; color: #758ab0; font-size: 12.5px; line-height: 1.45; }
+
+  /* ---------- Тост ---------- */
+  .toast { position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 20px); z-index: 200; padding: 12px 20px; border-radius: 999px;
+    background: rgba(12, 24, 52, 0.94); border: 1px solid rgba(96, 165, 250, 0.45); color: #eef4ff; font-size: 14.5px; font-weight: 600;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.5); opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .25s ease; max-width: 90vw; text-align: center; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 720px) {
+    .topbar-inner { padding: 10px 14px; gap: 10px; }
+    .brand small { display: none; }
+    .top-actions .ghost { display: none; }
+    .hero { padding: 26px 20px; border-radius: 24px; }
+    .hero-emoji { font-size: 110px; right: 6px; }
+    .cats { top: 61px; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+    .cover { height: 112px; }
+    .cover .emoji { font-size: 44px; }
+    .card-title { font-size: 15px; }
+    .card-desc { font-size: 12.5px; }
+    .player-bar { padding: 8px 10px; gap: 6px; }
+    .player-bar .hide-sm { display: none; }
+    .player-title { font-size: 14px; }
+    .wrap { padding: 0 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="bg-decor" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="./" aria-label="mifeKS Игры — на главную">
+      <span class="brand-mark" aria-hidden="true">🎮</span>
+      <span>mifeKS <small>Игры</small></span>
+    </a>
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="searchInput" type="search" placeholder="Поиск игр" autocomplete="off" aria-label="Поиск игр">
+    </div>
+    <div class="top-actions">
+      <a class="pill-btn ghost" href="../">← На сайт</a>
+      <button class="pill-btn primary" id="uploadBtn" type="button">＋ Загрузить игру</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <span class="hero-badge"><i></i> Игровой хаб mifeKS</span>
+    <h1>Играй в браузере и <em>в VR</em> — без установки</h1>
+    <p>Гонки, авто-аркады и VR-игры для любых шлемов через WebXR. Открывай на ПК, телефоне или в шлеме — и добавляй свои HTML-игры.</p>
+    <div class="hero-actions">
+      <button class="pill-btn primary" id="heroPlay" type="button">▶ Смотреть игры</button>
+      <button class="pill-btn" id="heroVR" type="button">🥽 VR-игры</button>
+      <button class="pill-btn ghost" id="heroUpload" type="button">＋ Загрузить свою игру</button>
+    </div>
+    <div class="hero-facts">
+      <div><b id="factGames">10</b><span>игр в каталоге</span></div>
+      <div><b>WebXR</b><span>Pico, Quest, PC VR</span></div>
+      <div><b>0 ₽</b><span>без регистрации</span></div>
+    </div>
+    <div class="hero-emoji" aria-hidden="true">🏎️</div>
+  </section>
+
+  <div class="cats">
+    <div class="segmented" id="cats" role="tablist" aria-label="Категории игр"></div>
+  </div>
+
+  <div class="list-head">
+    <h2 id="listTitle">Все игры</h2>
+    <span id="listCount"></span>
+  </div>
+  <div class="grid" id="grid"></div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© mifeKS · Игры — гонки, аркады и VR в браузере.</span>
+    <span>VR-игры работают в браузере шлема (Pico Browser, Meta Quest Browser) или на ПК VR через Chrome + SteamVR. <a href="../">Основной сайт</a></span>
+  </div>
+</footer>
+
+<!-- Плеер -->
+<div class="player" id="player" aria-hidden="true">
+  <div class="player-bar">
+    <button class="icon-btn" id="backBtn" type="button">← Назад</button>
+    <div class="player-title" id="playerTitle">Игра</div>
+    <button class="icon-btn hide-sm" id="reloadBtn" type="button" title="Перезапустить">⟳</button>
+    <button class="icon-btn hide-sm" id="fsBtn" type="button" title="На весь экран">⛶</button>
+    <a class="icon-btn accent" id="newTab" target="_blank" rel="noopener" href="#">Открыть ↗</a>
+  </div>
+  <div class="vr-note" id="vrNote">🥽 <span><b>VR-игра (WebXR):</b> наденьте шлем, откройте этот сайт в браузере шлема (Pico Browser или Meta Quest Browser) и нажмите «Войти в VR». На ПК можно играть мышью и клавиатурой. Подходит для Pico, Meta Quest, HTC Vive, Valve Index и других шлемов с WebXR.</span></div>
+  <iframe id="frame" title="Игра" allow="xr-spatial-tracking; fullscreen; autoplay; gamepad; accelerometer; gyroscope; clipboard-write"></iframe>
+</div>
+
+<!-- Модалка загрузки своей игры -->
+<div class="modal" id="uploadModal" role="dialog" aria-modal="true" aria-labelledby="upTitle">
+  <div class="sheet">
+    <div class="grabber"></div>
+    <div class="sheet-head">
+      <h3 id="upTitle">Загрузить свою игру</h3>
+      <button class="sheet-close" id="upClose" type="button" aria-label="Закрыть">✕</button>
+    </div>
+    <p class="sub">Один HTML-файл — игра появится в разделе «Мои игры» и запустится прямо здесь. Файл хранится только в этом браузере (IndexedDB).</p>
+    <label class="dropzone" id="dropzone" for="fileInput">
+      <span class="dz-ico" aria-hidden="true">📦</span>
+      <b>Перетащите HTML-файл сюда</b>
+      <span>или нажмите, чтобы выбрать файл (.html, .htm) — до 30 МБ</span>
+      <span class="file-chip" id="fileChip" style="display:none"></span>
+    </label>
+    <input id="fileInput" type="file" accept=".html,.htm,text/html" hidden>
+    <div class="field">
+      <label for="gameName">Название игры (необязательно)</label>
+      <input id="gameName" type="text" maxlength="60" placeholder="Например: Моя гонка">
+    </div>
+    <div class="sheet-actions">
+      <button class="pill-btn ghost" id="upCancel" type="button">Отмена</button>
+      <button class="pill-btn primary" id="upAdd" type="button" disabled>Добавить игру</button>
+    </div>
+    <div class="sheet-note">Игра запускается в изолированном iframe (sandbox). Скрипты работают, WebXR и полноэкранный режим разрешены, если игра их поддерживает. Игры хранятся локально и не загружаются на сервер.</div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+  const GAMES = [
+    { id: 'vr-racing', title: 'VR Автогонка', desc: 'Ночная трасса в шлеме: WebXR для любых VR-очков и игра с клавиатуры на ПК.', tag: 'Гонки', vr: true, file: 'vr-racing.html', emoji: '🏎️', c1: '#0ea5e9', c2: '#1d4ed8' },
+    { id: 'engine-vr', title: 'Сборка двигателя VR', desc: 'Разбери и собери двигатель по деталям в виртуальной реальности. 4 уровня.', tag: 'VR', vr: true, file: 'engine-vr.html', emoji: '🔧', c1: '#2563eb', c2: '#0f172a' },
+    { id: 'turbo-trace', title: 'Турбо Трасса', desc: 'Псевдо-3D гонка по извилистой трассе: разгоняйся и обгоняй поток.', tag: 'Гонки', file: 'turbo-trace.html', emoji: '🛣️', c1: '#6366f1', c2: '#1e3a8a' },
+    { id: 'drag-racing', title: 'Дрэг-рейсинг', desc: '402 метра на скорость: лови зелёную зону тахометра и переключай передачи.', tag: 'Гонки', file: 'drag-racing.html', emoji: '🏁', c1: '#f59e0b', c2: '#7c2d12' },
+    { id: 'parking-master', title: 'Парковка Мастер', desc: 'Загони машину на место парковки, не задев препятствия и соседние авто.', tag: 'Гонки', file: 'parking-master.html', emoji: '🅿️', c1: '#0ea5e9', c2: '#334155' },
+    { id: 'circuit-race', title: 'Кольцевые гонки', desc: 'Круговая трасса против трёх соперников: 5 кругов и борьба за подиум.', tag: 'Гонки', file: 'circuit-race.html', emoji: '🏆', c1: '#8b5cf6', c2: '#1e1b4b' },
+    { id: 'traffic-neon', title: 'Неоновый трафик', desc: 'Бесконечная многополосная трасса: перестраивайся и разгоняйся.', tag: 'Гонки', file: 'traffic-neon.html', emoji: '🚗', c1: '#06b6d4', c2: '#1e3a8a' },
+    { id: 'snake-neon', title: 'Змейка Неон', desc: 'Классическая змейка в неоновом стиле: собирай яблоки и расти.', tag: 'Аркады', file: 'snake-neon.html', emoji: '🐍', c1: '#10b981', c2: '#064e3b' },
+    { id: 'breaker-neon', title: 'Арканоид Неон', desc: 'Разбивай блоки мячом, проходи уровни и не теряй жизни.', tag: 'Аркады', file: 'breaker-neon.html', emoji: '🧱', c1: '#ec4899', c2: '#312e81' },
+    { id: '2048', title: '2048 Плитки', desc: 'Складывай плитки и доберись до 2048. Стрелки, свайпы и кнопки.', tag: 'Логика', file: '2048.html', emoji: '🔢', c1: '#f97316', c2: '#7c2d12' }
+  ];
+  const CATS = [
+    { id: 'all', label: 'Все' },
+    { id: 'Гонки', label: 'Гонки' },
+    { id: 'VR', label: 'VR' },
+    { id: 'Аркады', label: 'Аркады' },
+    { id: 'Логика', label: 'Логика' },
+    { id: 'my', label: 'Мои игры' }
+  ];
+  const state = { cat: 'all', q: '', userGames: [], current: null, blobUrl: null };
+  const $ = id => document.getElementById(id);
+  const grid = $('grid'), catsEl = $('cats'), listTitle = $('listTitle'), listCount = $('listCount');
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // ---------- Локальное хранилище «Моих игр» (IndexedDB) ----------
+  const DB_NAME = 'mifeks-games', STORE = 'mygames';
+  let memoryGames = [];
+  let dbPromise = null;
+  function openDB() {
+    if (!('indexedDB' in window)) return Promise.reject(new Error('no indexedDB'));
+    if (!dbPromise) {
+      dbPromise = new Promise((res, rej) => {
+        const rq = indexedDB.open(DB_NAME, 1);
+        rq.onupgradeneeded = () => {
+          if (!rq.result.objectStoreNames.contains(STORE)) rq.result.createObjectStore(STORE, { keyPath: 'id' });
+        };
+        rq.onsuccess = () => res(rq.result);
+        rq.onerror = () => rej(rq.error);
+      });
+    }
+    return dbPromise;
+  }
+  async function dbAll() {
+    try {
+      const db = await openDB();
+      return await new Promise((res, rej) => {
+        const rq = db.transaction(STORE, 'readonly').objectStore(STORE).getAll();
+        rq.onsuccess = () => res(rq.result || []);
+        rq.onerror = () => rej(rq.error);
+      });
+    } catch (e) { return memoryGames.slice(); }
+  }
+  async function dbPut(g) {
+    try {
+      const db = await openDB();
+      await new Promise((res, rej) => {
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).put(g);
+        tx.oncomplete = () => res();
+        tx.onerror = () => rej(tx.error);
+      });
+    } catch (e) { memoryGames.push(g); }
+  }
+  async function dbDel(id) {
+    try {
+      const db = await openDB();
+      await new Promise((res, rej) => {
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).delete(id);
+        tx.oncomplete = () => res();
+        tx.onerror = () => rej(tx.error);
+      });
+    } catch (e) { memoryGames = memoryGames.filter(g => g.id !== id); }
+    state.userGames = state.userGames.filter(g => g.id !== id);
+  }
+
+  // ---------- Отрисовка каталога ----------
+  function plural(n, forms) {
+    const n10 = n % 10, n100 = n % 100;
+    return n10 === 1 && n100 !== 11 ? forms[0] : (n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) ? forms[1] : forms[2];
+  }
+  function allUser() { return state.userGames.slice().sort((a, b) => b.createdAt - a.createdAt); }
+  function filteredGames() {
+    const q = state.q.trim().toLowerCase();
+    const match = g => !q || (g.title + ' ' + (g.desc || '')).toLowerCase().includes(q);
+    let list = GAMES.filter(match);
+    if (state.cat === 'VR') list = list.filter(g => g.vr);
+    else if (state.cat === 'my') list = [];
+    else if (state.cat !== 'all') list = list.filter(g => g.tag === state.cat);
+    return { list, users: allUser().filter(match) };
+  }
+  function renderCats() {
+    const counts = {
+      all: GAMES.length,
+      'Гонки': GAMES.filter(g => g.tag === 'Гонки').length,
+      'VR': GAMES.filter(g => g.vr).length,
+      'Аркады': GAMES.filter(g => g.tag === 'Аркады').length,
+      'Логика': GAMES.filter(g => g.tag === 'Логика').length,
+      my: state.userGames.length
+    };
+    catsEl.innerHTML = CATS.map(c => `<button class="seg${state.cat === c.id ? ' active' : ''}" data-cat="${c.id}" role="tab" aria-selected="${state.cat === c.id}" type="button">${c.label}<span class="cnt">${counts[c.id] || 0}</span></button>`).join('');
+    $('factGames').textContent = String(GAMES.length);
+  }
+  function cardHTML(g) {
+    const badges = [];
+    if (g.vr) badges.push('<span class="badge vr">VR</span>');
+    if (g.tag) badges.push(`<span class="badge">${esc(g.tag)}</span>`);
+    const meta = g.user ? 'Моя игра · HTML' : (g.vr ? 'WebXR · ПК и шлем' : 'Браузер · ПК и телефон');
+    const del = g.user ? `<span class="del${g.confirm ? ' confirm' : ''}" data-del="${esc(g.id)}" role="button" title="Удалить игру">${g.confirm ? '✓?' : '🗑'}</span>` : '';
+    return `<button class="card" data-id="${esc(g.id)}" data-user="${g.user ? '1' : '0'}" type="button">
+      ${del}
+      <span class="cover" style="background:linear-gradient(150deg, ${g.c1 || '#2563eb'}, ${g.c2 || '#0f172a'})">
+        <span class="badges">${badges.join('')}</span>
+        <span class="emoji">${g.emoji || '🎮'}</span>
+        <span class="play-dot">▶</span>
+      </span>
+      <span class="card-body">
+        <span class="card-title">${esc(g.title)}</span>
+        <span class="card-desc">${esc(g.desc || '')}</span>
+        <span class="card-meta"><b>${esc(meta)}</b></span>
+      </span>
+    </button>`;
+  }
+  function render() {
+    renderCats();
+    const { list, users } = filteredGames();
+    const q = state.q.trim();
+    const showUploadCard = state.cat === 'my' || (state.cat === 'all' && !q);
+    let title = 'Все игры';
+    if (q) title = 'Поиск: «' + q + '»';
+    else if (state.cat === 'my') title = 'Мои игры';
+    else if (state.cat === 'VR') title = 'VR-игры';
+    else if (state.cat !== 'all') title = state.cat;
+    listTitle.textContent = title;
+    const total = list.length + users.length;
+    listCount.textContent = total + ' ' + plural(total, ['игра', 'игры', 'игр']);
+    const parts = [];
+    parts.push(...list.map(cardHTML));
+    if (showUploadCard) {
+      parts.push('<button class="card upload-card" id="uploadCard" type="button"><span class="plus">＋</span><b>Загрузить свою игру</b><span>HTML-файл · хранится в этом браузере</span></button>');
+    }
+    parts.push(...users.map(cardHTML));
+    if (!list.length && !users.length && !showUploadCard) {
+      parts.push('<div class="empty"><b>Ничего не найдено</b>Попробуйте другой запрос или выберите категорию.</div>');
+    }
+    grid.innerHTML = parts.join('');
+  }
+
+  // ---------- Плеер ----------
+  const player = $('player'), frame = $('frame'), playerTitle = $('playerTitle'), vrNote = $('vrNote'), newTab = $('newTab');
+  function findGame(id) { return GAMES.find(g => g.id === id) || state.userGames.find(g => g.id === id) || null; }
+  function openGame(id) {
+    const g = findGame(id);
+    if (!g) return;
+    closePlayer();
+    state.current = g;
+    playerTitle.textContent = g.title;
+    vrNote.classList.toggle('show', !!g.vr);
+    if (g.user) {
+      state.blobUrl = URL.createObjectURL(new Blob([g.html], { type: 'text/html' }));
+      frame.setAttribute('sandbox', 'allow-scripts allow-pointer-lock allow-fullscreen allow-modals allow-popups allow-forms allow-orientation-lock');
+      frame.src = state.blobUrl;
+      newTab.href = state.blobUrl;
+    } else {
+      frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-pointer-lock allow-fullscreen allow-modals allow-popups allow-forms allow-orientation-lock');
+      frame.src = g.file;
+      newTab.href = g.file;
+    }
+    player.classList.add('open');
+    player.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('noscroll');
+  }
+  function closePlayer() {
+    if (player.classList.contains('open')) {
+      player.classList.remove('open');
+      player.setAttribute('aria-hidden', 'true');
+      frame.src = 'about:blank';
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      document.body.classList.remove('noscroll');
+    }
+    if (state.blobUrl) { URL.revokeObjectURL(state.blobUrl); state.blobUrl = null; }
+    state.current = null;
+  }
+  $('backBtn').addEventListener('click', closePlayer);
+  $('reloadBtn').addEventListener('click', () => {
+    const g = state.current;
+    if (!g) return;
+    if (g.user && state.blobUrl) {
+      const u = state.blobUrl;
+      frame.src = 'about:blank';
+      setTimeout(() => { frame.src = u; }, 40);
+    } else {
+      frame.src = g.file + '?r=' + Date.now();
+    }
+  });
+  $('fsBtn').addEventListener('click', () => {
+    if (document.fullscreenElement) { if (document.exitFullscreen) document.exitFullscreen().catch(() => {}); }
+    else if (player.requestFullscreen) player.requestFullscreen().catch(() => {});
+    else if (player.webkitRequestFullscreen) player.webkitRequestFullscreen();
+  });
+
+  // ---------- Загрузка своей игры ----------
+  const modal = $('uploadModal'), fileInput = $('fileInput'), dropzone = $('dropzone'), fileChip = $('fileChip'), gameName = $('gameName'), upAdd = $('upAdd');
+  let pending = null;
+  function openUpload() { resetUpload(); modal.classList.add('open'); document.body.classList.add('noscroll'); }
+  function closeUpload() { modal.classList.remove('open'); if (!player.classList.contains('open')) document.body.classList.remove('noscroll'); }
+  function resetUpload() {
+    pending = null; fileInput.value = ''; gameName.value = '';
+    fileChip.style.display = 'none'; fileChip.textContent = '';
+    upAdd.disabled = true; dropzone.classList.remove('drag');
+  }
+  function humanSize(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' МБ' : Math.max(1, Math.round(n / 1024)) + ' КБ'; }
+  async function acceptFile(file) {
+    if (!file) return;
+    const name = (file.name || '').toLowerCase();
+    if (!name.endsWith('.html') && !name.endsWith('.htm')) { toast('Нужен HTML-файл (.html или .htm)'); return; }
+    if (file.size > 30 * 1048576) { toast('Файл больше 30 МБ — уменьшите игру'); return; }
+    if (file.size === 0) { toast('Файл пустой'); return; }
+    let html = '';
+    try { html = await file.text(); } catch (e) { toast('Не удалось прочитать файл'); return; }
+    if (!/<html[\s>]|<body[\s>]|<canvas|<script/i.test(html)) { toast('Это не похоже на HTML-игру'); return; }
+    pending = { fileName: file.name, html, size: file.size };
+    fileChip.textContent = file.name + ' · ' + humanSize(file.size);
+    fileChip.style.display = 'inline-block';
+    upAdd.disabled = false;
+    if (!gameName.value.trim()) gameName.placeholder = 'Название: ' + file.name.replace(/\.html?$/i, '');
+  }
+  fileInput.addEventListener('change', () => { acceptFile(fileInput.files[0]); });
+  ['dragenter', 'dragover'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.remove('drag'); }));
+  dropzone.addEventListener('drop', e => {
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) acceptFile(f);
+  });
+  upAdd.addEventListener('click', async () => {
+    if (!pending) return;
+    const title = (gameName.value.trim() || pending.fileName.replace(/\.html?$/i, '')).slice(0, 60) || 'Моя игра';
+    const g = {
+      id: 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      title, fileName: pending.fileName, html: pending.html, size: pending.size, createdAt: Date.now(), user: true
+    };
+    await dbPut(g);
+    state.userGames.push(g);
+    closeUpload();
+    state.cat = 'my'; state.q = ''; $('searchInput').value = '';
+    render();
+    toast('Игра «' + title + '» добавлена в «Мои игры»');
+    setTimeout(() => openGame(g.id), 250);
+  });
+  $('upClose').addEventListener('click', closeUpload);
+  $('upCancel').addEventListener('click', closeUpload);
+  modal.addEventListener('click', e => { if (e.target === modal) closeUpload(); });
+
+  // ---------- Удаление своей игры (двойное нажатие) ----------
+  let delTimer = 0;
+  async function deleteGame(id) {
+    const g = state.userGames.find(x => x.id === id);
+    if (!g) return;
+    if (!g.confirm) {
+      g.confirm = true;
+      render();
+      toast('Нажмите 🗑 ещё раз, чтобы удалить «' + g.title + '»');
+      clearTimeout(delTimer);
+      delTimer = setTimeout(() => { g.confirm = false; render(); }, 3000);
+      return;
+    }
+    clearTimeout(delTimer);
+    await dbDel(id);
+    render();
+    toast('Игра удалена');
+  }
+
+  // ---------- События ----------
+  grid.addEventListener('click', e => {
+    const del = e.target.closest('[data-del]');
+    if (del) { e.stopPropagation(); deleteGame(del.getAttribute('data-del')); return; }
+    if (e.target.closest('#uploadCard')) { openUpload(); return; }
+    const card = e.target.closest('.card[data-id]');
+    if (card) openGame(card.getAttribute('data-id'));
+  });
+  catsEl.addEventListener('click', e => {
+    const b = e.target.closest('[data-cat]');
+    if (!b) return;
+    state.cat = b.getAttribute('data-cat');
+    render();
+  });
+  $('searchInput').addEventListener('input', e => { state.q = e.target.value || ''; render(); });
+  $('uploadBtn').addEventListener('click', openUpload);
+  $('heroUpload').addEventListener('click', openUpload);
+  $('heroPlay').addEventListener('click', () => {
+    state.cat = 'all'; state.q = ''; $('searchInput').value = ''; render();
+    document.querySelector('.cats').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  $('heroVR').addEventListener('click', () => {
+    state.cat = 'VR'; state.q = ''; $('searchInput').value = ''; render();
+    document.querySelector('.cats').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (modal.classList.contains('open')) closeUpload();
+    else if (player.classList.contains('open')) closePlayer();
+  });
+
+  // ---------- Тост ----------
+  let toastTimer = 0;
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+  }
+
+  // ---------- Старт ----------
+  (async function init() {
+    try { state.userGames = await dbAll(); } catch (e) { state.userGames = []; }
+    render();
+  })();
+
+  window.__portal = {
+    GAMES, state, render, openGame, closePlayer, acceptFile, openUpload, closeUpload, deleteGame, dbAll, toast,
+    get pending() { return pending; }
+  };
+})();
+</script>
+</body>
+</html>

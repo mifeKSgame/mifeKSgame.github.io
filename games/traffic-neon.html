@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Неоновый трафик</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #040a1c; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; -webkit-user-select: none; user-select: none; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .hud { position: fixed; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
+  .chip { padding: 8px 14px; border-radius: 14px; color: #eaf2ff; font-weight: 700; font-size: 15px; background: rgba(6,13,32,.74); border: 1px solid rgba(34,211,238,.35); }
+  #over { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 8px; background: rgba(3,8,22,.72); color: #eaf2ff; text-align: center; padding: 20px; }
+  #over.show { display: flex; }
+  #over h2 { margin: 0; font-size: 34px; }
+  #over p { margin: 0 0 8px; color: #9fb3d1; }
+  #over button { font: inherit; font-size: 18px; font-weight: 700; padding: 13px 26px; border-radius: 14px; border: 1px solid #22d3ee; background: linear-gradient(180deg, #22d3ee, #0891b2); color: #031524; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="hud"><div class="chip" id="h1">0 м</div><div class="chip" id="h2">Очки: 0</div></div>
+<div id="over"><h2>💥 Авария!</h2><p id="overTxt"></p><button id="again">▶ Заново</button></div>
+<script>
+(() => {
+  'use strict';
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  let W = 0, H = 0, DPR = 1;
+  function resize() { DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = Math.floor(W * DPR); cv.height = Math.floor(H * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+  resize(); addEventListener('resize', resize);
+
+  const LANES = 4;
+  let roadX0 = 0, roadW = 0, laneW = 0;
+  function layout() { roadW = Math.min(W * 0.9, 520); roadX0 = (W - roadW) / 2; laneW = roadW / LANES; }
+  layout(); addEventListener('resize', layout);
+
+  const COLORS = ['#ef4444', '#f59e0b', '#a855f7', '#10b981', '#f472b6', '#eab308'];
+  let player, cars, score, dist, t, speedPx, spawnAcc, near, best = 0, state;
+  try { best = parseInt(localStorage.getItem('traffic-neon-best') || '0', 10) || 0; } catch (e) {}
+  const keys = { l: 0, r: 0 };
+  addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' || e.key === 'ф' || e.key === 'Ф') { keys.l = 1; e.preventDefault(); }
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D' || e.key === 'в' || e.key === 'В') { keys.r = 1; e.preventDefault(); }
+    if ((e.key === ' ' || e.key === 'Enter') && state === 'over') start();
+  });
+  addEventListener('keyup', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' || e.key === 'ф' || e.key === 'Ф') keys.l = 0;
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D' || e.key === 'в' || e.key === 'В') keys.r = 0;
+  });
+  let dragX = null;
+  cv.addEventListener('pointerdown', e => { dragX = e.clientX; if (state === 'over') start(); });
+  cv.addEventListener('pointermove', e => {
+    if (dragX === null) return;
+    player.x += e.clientX - dragX; dragX = e.clientX;
+    player.x = Math.max(roadX0 + 26, Math.min(roadX0 + roadW - 26, player.x));
+  });
+  addEventListener('pointerup', () => { dragX = null; });
+  addEventListener('pointercancel', () => { dragX = null; });
+  document.getElementById('again').addEventListener('click', start);
+
+  function start() {
+    layout();
+    state = 'play'; score = 0; dist = 0; t = 0; speedPx = 250; spawnAcc = 0; near = 0;
+    player = { x: roadX0 + laneW * 1.5, y: H * 0.8 };
+    cars = [];
+    document.getElementById('over').classList.remove('show');
+  }
+  function spawnCar() {
+    const lane = Math.floor(Math.random() * LANES);
+    const y = -80;
+    for (const c of cars) if (c.lane === lane && c.y < 130) return;
+    cars.push({ lane, x: roadX0 + laneW * (lane + 0.5), y, own: 70 + Math.random() * 110, color: COLORS[Math.floor(Math.random() * COLORS.length)], passed: false });
+  }
+  function crash() {
+    state = 'over';
+    try { if (score > best) { best = score; localStorage.setItem('traffic-neon-best', String(best)); } } catch (e) {}
+    document.getElementById('overTxt').textContent = 'Дистанция ' + Math.floor(dist) + ' м · очки ' + score + ' · рекорд ' + best;
+    document.getElementById('over').classList.add('show');
+  }
+  function update(dt) {
+    if (state !== 'play') return;
+    t += dt;
+    speedPx = 250 + Math.min(260, t * 9);
+    const pxDist = speedPx * dt;
+    dist += pxDist / 14;
+    // игрок
+    const dir = (keys.l ? -1 : 0) + (keys.r ? 1 : 0);
+    player.x += dir * 430 * dt;
+    player.x = Math.max(roadX0 + 26, Math.min(roadX0 + roadW - 26, player.x));
+    // спавн
+    spawnAcc += dt;
+    const interval = Math.max(0.38, 0.85 - t * 0.008);
+    if (spawnAcc > interval) { spawnAcc = 0; spawnCar(); }
+    // машины
+    for (const c of cars) {
+      c.y += (speedPx - c.own) * dt;
+      const dx = Math.abs(c.x - player.x), dy = Math.abs(c.y - player.y);
+      if (dx < 36 && dy < 52) { crash(); return; }
+      if (!c.passed && c.y > player.y + 60) {
+        c.passed = true;
+        if (dx < 95) { score += 25; near++; }
+      }
+      if (c.y > player.y + 70) score += 2;
+    }
+    cars = cars.filter(c => c.y < H + 120);
+  }
+  function drawCar(x, y, w, h, color, glow) {
+    ctx.save();
+    ctx.shadowColor = color; ctx.shadowBlur = glow ? 22 : 6;
+    ctx.fillStyle = color;
+    roundRect(x - w / 2, y - h / 2, w, h, 10); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(4,10,26,.82)'; roundRect(x - w * 0.36, y - h * 0.28, w * 0.72, h * 0.36, 5); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(x - w * 0.36, y - h * 0.44, w * 0.22, 4); ctx.fillRect(x + w * 0.14, y - h * 0.44, w * 0.22, 4);
+    ctx.restore();
+  }
+  function roundRect(x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  function draw() {
+    const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#030816'); bg.addColorStop(1, '#07142e');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    // дорога
+    ctx.fillStyle = '#0b1530'; ctx.fillRect(roadX0, 0, roadW, H);
+    ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 4; ctx.shadowColor = '#22d3ee'; ctx.shadowBlur = 16;
+    ctx.beginPath(); ctx.moveTo(roadX0, 0); ctx.lineTo(roadX0, H); ctx.moveTo(roadX0 + roadW, 0); ctx.lineTo(roadX0 + roadW, H); ctx.stroke();
+    ctx.shadowBlur = 0;
+    // разметка
+    const scroll = (dist * 14) % 90;
+    ctx.strokeStyle = 'rgba(148,197,255,.45)'; ctx.lineWidth = 3; ctx.setLineDash([34, 56]); ctx.lineDashOffset = -scroll;
+    for (let i = 1; i < LANES; i++) { ctx.beginPath(); ctx.moveTo(roadX0 + laneW * i, 0); ctx.lineTo(roadX0 + laneW * i, H); ctx.stroke(); }
+    ctx.setLineDash([]);
+    // поток
+    for (const c of cars) drawCar(c.x, c.y, 62, 104, c.color, false);
+    // игрок
+    drawCar(player.x, player.y, 64, 108, '#3b82f6', true);
+    // вспышки у краёв от скорости
+    const v = Math.min(1, t / 30);
+    ctx.fillStyle = 'rgba(96,165,250,' + (0.06 * v) + ')'; ctx.fillRect(0, 0, roadX0, H); ctx.fillRect(roadX0 + roadW, 0, W - roadX0 - roadW, H);
+  }
+  let last = performance.now(), hudT = 0;
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    update(dt); draw();
+    hudT += dt;
+    if (hudT > 0.1) {
+      hudT = 0;
+      document.getElementById('h1').textContent = Math.floor(dist) + ' м';
+      document.getElementById('h2').textContent = 'Очки: ' + score + ' · рекорд ' + best;
+    }
+    requestAnimationFrame(loop);
+  }
+  start();
+  requestAnimationFrame(loop);
+  window.__traffic = { get state() { return { state, score, dist, player, cars }; }, start, update, crash };
+})();
+</script>
+</body>
+</html>
